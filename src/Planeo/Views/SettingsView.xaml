@@ -1,0 +1,263 @@
+<UserControl x:Class="Planeo.Views.SettingsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:Planeo.ViewModels"
+             xmlns:app="clr-namespace:Planeo"
+             d:DataContext="{d:DesignInstance vm:SettingsViewModel}"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" mc:Ignorable="d">
+    <DockPanel Margin="24">
+        <!-- En-tête : titre, résumé (même présentation que la page Statistiques). -->
+        <StackPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+            <TextBlock Text="Paramètres" Style="{StaticResource HeaderText}"/>
+            <TextBlock Text="Licence, base de données et sauvegardes, sites, utilisateurs, exports, mises à jour." Style="{StaticResource SectionText}" Margin="0,4,0,0"/>
+            <UniformGrid Columns="4" Margin="0,12,0,0">
+                    <Border Style="{StaticResource CardBorder}" Margin="0,0,8,0"><StackPanel>
+                        <TextBlock Text="Logiciel" Style="{StaticResource SectionText}"/>
+                        <TextBlock Text="{Binding CurrentVersion, Mode=OneWay}" FontSize="22" FontWeight="SemiBold"/></StackPanel></Border>
+                    <Border Style="{StaticResource CardBorder}" Margin="0,0,8,0"><StackPanel>
+                        <TextBlock Text="Base de données (version)" Style="{StaticResource SectionText}"/>
+                        <TextBlock Text="{Binding DatabaseVersion, Mode=OneWay}" FontSize="22" FontWeight="SemiBold"/></StackPanel></Border>
+                    <Border Style="{StaticResource CardBorder}" Margin="0,0,8,0"><StackPanel>
+                        <TextBlock Text="Taille de la base" Style="{StaticResource SectionText}"/>
+                        <TextBlock Text="{Binding DatabaseSizeDisplay, Mode=OneWay}" FontSize="22" FontWeight="SemiBold"/></StackPanel></Border>
+                    <Border Style="{StaticResource CardBorder}" Margin="0,0,8,0"><StackPanel>
+                        <TextBlock Text="Canal de mise à jour" Style="{StaticResource SectionText}"/>
+                        <TextBlock Text="{Binding UpdateChannel, Mode=OneWay}" FontSize="22" FontWeight="SemiBold"/></StackPanel></Border>
+            </UniformGrid>
+        </StackPanel>
+
+        <TabControl>
+            <TabItem Header="Licence">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel Margin="0,12,0,0" MaxWidth="900" HorizontalAlignment="Left">
+            <!-- Licence : masquée en licence gratuite (flag de build ou licence.ini), rien à déconnecter. -->
+            <Border Style="{StaticResource CardBorder}" Margin="0,0,0,16" Visibility="{Binding ShowLicenseCard, Converter={StaticResource BoolToVis}}">
+                <StackPanel>
+                    <TextBlock Text="Licence" FontWeight="SemiBold" Margin="0,0,0,8"/>
+                    <TextBlock Text="{Binding LicenseStatusText}" Style="{StaticResource SectionText}" Margin="0,0,0,10"/>
+                    <StackPanel Orientation="Horizontal" Visibility="{Binding ShowLicenseButtons, Converter={StaticResource BoolToVis}}">
+                        <Button Content="Changer de licence" Style="{StaticResource PrimaryButton}"
+                                Command="{Binding ChangeLicenseCommand}" HorizontalAlignment="Left"/>
+                        <Button Content="Se déconnecter" Style="{StaticResource DangerButton}"
+                                Command="{Binding DisconnectLicenseCommand}" HorizontalAlignment="Left"/>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+            <TabItem Header="Base de données">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel Margin="0,12,0,0" MaxWidth="900" HorizontalAlignment="Left">
+            <!-- Base de données : versions, taille, et les deux chemins enregistrés ensemble. -->
+            <Border Style="{StaticResource CardBorder}" Margin="0,0,0,16">
+                <StackPanel>
+                    <TextBlock Text="Base de données" FontWeight="SemiBold" Margin="0,0,0,6"/>
+                    <TextBlock Style="{StaticResource SectionText}">
+                        <Run Text="Logiciel"/><Run Text=" "/><Run Text="{Binding CurrentVersion, Mode=OneWay}" FontWeight="SemiBold"/>
+                        <Run Text="  ·  Base v"/><Run Text="{Binding DatabaseVersion, Mode=OneWay}" FontWeight="SemiBold"/>
+                        <Run Text="  ·  "/><Run Text="{Binding DatabaseSizeDisplay, Mode=OneWay}" FontWeight="SemiBold"/>
+                    </TextBlock>
+                    <!-- Date de la dernière saisie, relevée dans la base (commune à tous les postes). -->
+                    <TextBlock Text="{Binding LastWriteDisplay}" Style="{StaticResource SectionText}" Margin="0,4,0,0"/>
+
+                    <!-- Mode de stockage (fichier ou serveur) et accès à la page de réglages avancés. -->
+                    <DockPanel Margin="0,10,0,0">
+                        <Button DockPanel.Dock="Right" Content="Réglages BDD avancés..." Style="{StaticResource SecondaryButton}"
+                                Command="{Binding OpenDatabaseAdvancedSettingsCommand}" VerticalAlignment="Center"/>
+                        <TextBlock Text="{Binding DatabaseModeDisplay, Mode=OneWay}" Style="{StaticResource SectionText}"
+                                   TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,12,0"/>
+                    </DockPanel>
+
+                    <TextBlock Text="Fichier de la base (chemin relatif au dossier de l'exécutable pour rester portable, ou absolu) :" Style="{StaticResource SectionText}" Margin="0,10,0,4"/>
+                    <DockPanel Margin="0,0,0,10">
+                        <Button DockPanel.Dock="Right" Content="Parcourir..." Style="{StaticResource SecondaryButton}" Command="{Binding BrowseDatabasePathCommand}"/>
+                        <TextBox Text="{Binding DatabasePath, UpdateSourceTrigger=PropertyChanged}"/>
+                    </DockPanel>
+
+                    <!-- Sauvegarde de la base : export / import manuels et gestion des sauvegardes automatiques. -->
+                    <Separator Margin="0,2,0,10"/>
+                    <TextBlock Text="Sauvegarde" FontWeight="SemiBold" Margin="0,0,0,4"/>
+                    <TextBlock Text="Exporte une copie complète de la base (nommée save_db_planeo_DATE_VERSION.db), à garder ou transférer sur un autre poste. L'import ouvre un sélecteur de fichier, puis restaure la sauvegarde choisie en vérifiant sa version et en la mettant à jour si besoin. Les sauvegardes automatiques sont rangées dans le dossier Save DB." Style="{StaticResource SectionText}" Margin="0,0,0,10" TextWrapping="Wrap"/>
+                    <WrapPanel>
+                        <Button Content="Exporter la base de données" Style="{StaticResource PrimaryButton}" Command="{Binding ExportDatabaseCommand}" Margin="0,0,8,8"/>
+                        <Button Content="Importer une sauvegarde..." Style="{StaticResource DangerButton}" Command="{Binding ImportDatabaseCommand}" Margin="0,0,8,8" IsEnabled="{x:Static app:App.IsWritable}"/>
+                        <Button Content="Gestion des sauvegardes automatiques..." Style="{StaticResource SecondaryButton}" Command="{Binding OpenBackupManagerCommand}" Margin="0,0,0,8"/>
+                    </WrapPanel>
+                    <TextBlock Text="{Binding BackupStatusMessage}" TextWrapping="Wrap" Margin="0,2,0,10" Foreground="{StaticResource BrushPrimary}"/>
+
+                    <Button Content="Enregistrer les paramètres" Style="{StaticResource PrimaryButton}" Command="{Binding SaveSettingsCommand}" HorizontalAlignment="Left"/>
+                    <TextBlock Text="{Binding StatusMessage}" TextWrapping="Wrap" Margin="0,8,0,0" Foreground="{StaticResource BrushPrimary}"/>
+                </StackPanel>
+            </Border>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+            <TabItem Header="Sites">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel Margin="0,12,0,0" MaxWidth="900" HorizontalAlignment="Left">
+                        <CheckBox Content="Activer le module « MultiSite » (plusieurs sites aux données séparées)" IsChecked="{Binding ShowMultiSiteModule}" IsEnabled="{Binding CanToggleMultiSiteModule}" Margin="0,0,0,12"
+                                  ToolTip="{Binding MultiSiteToolTip}" ToolTipService.ShowOnDisabled="True"/>
+                <Border Style="{StaticResource CardBorder}" Margin="0,4,0,16" IsEnabled="{Binding CanToggleMultiSiteModule}"
+                        ToolTip="{Binding MultiSiteToolTip}" ToolTipService.ShowOnDisabled="True">
+                    <StackPanel>
+                        <TextBlock Text="Sites" FontWeight="SemiBold" Margin="0,0,0,4"/>
+                        <TextBlock Style="{StaticResource SectionText}" TextWrapping="Wrap" Margin="0,0,0,10"
+                                   Text="Chaque site a ses propres techniciens et interventions. Seuls les Paramètres sont communs. Un nouveau site est vide. Le sélecteur de site (barre latérale) n'apparaît que lorsque plusieurs sites existent."/>
+                        <TextBlock Text="{Binding MultiSiteToolTip}" Foreground="{StaticResource BrushDanger}" Margin="0,0,0,8" TextWrapping="Wrap"
+                                   Visibility="{Binding ShowMultiSiteNotLicensed, Converter={StaticResource BoolToVis}}"/>
+                        <ItemsControl ItemsSource="{Binding SiteRows}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <DockPanel Margin="0,0,0,6" LastChildFill="True">
+                                        <Button DockPanel.Dock="Right" Content="Supprimer" Style="{StaticResource DangerButton}" Margin="6,0,0,0"
+                                                Command="{Binding DataContext.DeleteSiteCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"/>
+                                        <Button DockPanel.Dock="Right" Content="Renommer" Style="{StaticResource SecondaryButton}" Margin="6,0,0,0"
+                                                Command="{Binding DataContext.RenameSiteCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"/>
+                                        <Button DockPanel.Dock="Right" Content="Par défaut" Style="{StaticResource SecondaryButton}" Margin="6,0,0,0"
+                                                ToolTip="Ouvrir automatiquement ce site au démarrage (un second clic retire le site par défaut)"
+                                                Command="{Binding DataContext.SetDefaultSiteCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"/>
+                                        <TextBlock Text="{Binding Display}" VerticalAlignment="Center"/>
+                                    </DockPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <Button Content="Ajouter un site..." Style="{StaticResource PrimaryButton}" HorizontalAlignment="Left" Margin="0,8,0,0"
+                                Command="{Binding AddSiteCommand}"/>
+                        <TextBlock Text="{Binding DefaultSiteDisplay}" Style="{StaticResource SectionText}" Margin="0,12,0,0" TextWrapping="Wrap"/>
+                        <TextBlock Text="{Binding SiteStatusMessage}" TextWrapping="Wrap" Margin="0,8,0,0" Foreground="{StaticResource BrushPrimary}"/>
+                    </StackPanel>
+                </Border>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+            <TabItem Header="Utilisateurs">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel Margin="0,12,0,0" MaxWidth="900" HorizontalAlignment="Left">
+                        <Border Style="{StaticResource CardBorder}" Margin="0,0,0,16">
+                            <StackPanel>
+                                <TextBlock Text="Utilisateurs autorisés en lecture/écriture" FontWeight="SemiBold" Margin="0,0,0,4"/>
+                                <TextBlock Style="{StaticResource SectionText}" TextWrapping="Wrap" Margin="0,0,0,4"
+                                           Text="Les sessions Windows de la liste de droite peuvent modifier les données ; les autres sont en lecture seule. Les changements sont enregistrés immédiatement. Tant que la liste est vide, le premier utilisateur qui se connecte y est ajouté. Un nom « @domaine » autorise toutes les sessions de ce domaine."/>
+                                <CheckBox Content="Activer la gestion des utilisateurs (désactivée par défaut : tout le monde peut modifier les données)"
+                                          IsChecked="{Binding AccessEnabled}" IsEnabled="{Binding CanToggleAccess}" Margin="0,0,0,8"
+                                          ToolTip="À l'activation, si la liste de droite est vide, la session courante en devient le premier utilisateur"/>
+                                <TextBlock Text="{Binding AccessIdentityText}" Style="{StaticResource SectionText}" Margin="0,0,0,10"/>
+                                <Button Content="S'ajouter en utilisateur lecture/écriture (mot de passe)..." Style="{StaticResource SecondaryButton}"
+                                        Command="{Binding SelfEnrollWithPasswordCommand}" HorizontalAlignment="Left" Margin="0,0,0,10"
+                                        Visibility="{Binding ShowSelfEnroll, Converter={StaticResource BoolToVis}}"/>
+
+                                <Grid Margin="0,0,0,10">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0">
+                                        <TextBlock Text="Utilisateurs connus" Style="{StaticResource SectionText}" Margin="0,0,0,4"/>
+                                        <ListBox ItemsSource="{Binding KnownUsers}" SelectedItem="{Binding SelectedKnownUser}" Height="240"/>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="12,20,12,0">
+                                        <Button Content="Ajouter &gt;&gt;" Style="{StaticResource SecondaryButton}" Command="{Binding AddAccessUserCommand}"
+                                                IsEnabled="{Binding CanEditAccess}" Margin="0,0,0,8"/>
+                                        <Button Content="&lt;&lt; Supprimer" Style="{StaticResource SecondaryButton}" Command="{Binding RemoveAccessUserCommand}"
+                                                IsEnabled="{Binding CanEditAccess}" Margin="0,0,0,8"/>
+                                        <Button Content="Supprimer l'utilisateur" Style="{StaticResource DangerButton}" Command="{Binding DeleteAccessUserCommand}"
+                                                IsEnabled="{Binding CanEditAccess}"
+                                                ToolTip="Supprime définitivement l'utilisateur sélectionné de la liste"/>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2">
+                                        <TextBlock Text="Utilisateurs en lecture/écriture" Style="{StaticResource SectionText}" Margin="0,0,0,4"/>
+                                        <ListBox ItemsSource="{Binding WriterUsers}" SelectedItem="{Binding SelectedWriterUser}" Height="240"/>
+                                    </StackPanel>
+                                </Grid>
+
+                                <TextBlock Text="Ajouter un utilisateur pas encore connecté (nom de session, DOMAINE\nom ou @domaine), puis Entrée :" Style="{StaticResource SectionText}" Margin="0,0,0,4"/>
+                                <TextBox Text="{Binding NewUserName, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding CanEditAccess}" Margin="0,0,0,10"
+                                         ToolTip="Entrée pour créer l'utilisateur">
+                                    <TextBox.InputBindings>
+                                        <KeyBinding Key="Return" Command="{Binding CreateAccessUserCommand}"/>
+                                    </TextBox.InputBindings>
+                                </TextBox>
+                                <TextBlock Text="{Binding AccessStatusMessage}" TextWrapping="Wrap" Margin="0,8,0,0" Foreground="{StaticResource BrushPrimary}"/>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+            <TabItem Header="Exports et logo">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel Margin="0,12,0,0" MaxWidth="900" HorizontalAlignment="Left">
+            <!-- Exports : dossier de destination des exports. -->
+            <Border Style="{StaticResource CardBorder}" Margin="0,0,0,16">
+                <StackPanel>
+                    <TextBlock Text="Dossier d'export" FontWeight="SemiBold" Margin="0,0,0,6"/>
+                    <TextBlock Text="Dossier d'export :" Style="{StaticResource SectionText}" Margin="0,0,0,4"/>
+                    <DockPanel Margin="0,0,0,10">
+                        <Button DockPanel.Dock="Right" Content="Parcourir..." Style="{StaticResource SecondaryButton}" Command="{Binding BrowseExportPathCommand}"/>
+                        <TextBox Text="{Binding ExportPath, UpdateSourceTrigger=PropertyChanged}"/>
+                    </DockPanel>
+                    <Button Content="Enregistrer le dossier" Style="{StaticResource PrimaryButton}" Command="{Binding SaveExportPathCommand}" HorizontalAlignment="Left"/>
+                    <TextBlock Text="{Binding ExportFolderStatusMessage}" TextWrapping="Wrap" Margin="0,8,0,0" Foreground="{StaticResource BrushPrimary}"/>
+                </StackPanel>
+            </Border>
+            <!-- Logo de l'entreprise (base de données, commun à tous les postes). -->
+            <Border Style="{StaticResource CardBorder}" Margin="0,0,0,16">
+                <StackPanel>
+                    <TextBlock Text="Logo de l'entreprise" FontWeight="SemiBold" Margin="0,0,0,4"/>
+                    <TextBlock Text="Affiché dans la barre latérale. PNG, JPG, BMP ou GIF, 2 Mo max." Style="{StaticResource SectionText}" Margin="0,0,0,8" TextWrapping="Wrap"/>
+                    <Border BorderBrush="{StaticResource BrushBorder}" BorderThickness="1" CornerRadius="6" Padding="6" Margin="0,0,0,8" HorizontalAlignment="Left"
+                            Visibility="{Binding LogoImage, Converter={StaticResource NullToCollapsed}}">
+                        <Image Source="{Binding LogoImage}" MaxHeight="80" MaxWidth="260" Stretch="Uniform"/>
+                    </Border>
+                    <StackPanel Orientation="Horizontal">
+                        <Button Content="Choisir un logo..." Style="{StaticResource SecondaryButton}" Command="{Binding ChooseLogoCommand}" IsEnabled="{x:Static app:App.IsWritable}"/>
+                        <Button Content="Retirer le logo" Style="{StaticResource SecondaryButton}" Margin="8,0,0,0" Command="{Binding RemoveLogoCommand}"
+                                IsEnabled="{x:Static app:App.IsWritable}" Visibility="{Binding HasLogo, Converter={StaticResource BoolToVis}}"/>
+                    </StackPanel>
+                    <TextBlock Text="{Binding LogoStatusMessage}" TextWrapping="Wrap" Margin="0,8,0,0" Foreground="{StaticResource BrushPrimary}"/>
+                </StackPanel>
+            </Border>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+            <TabItem Header="Mises à jour">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel Margin="0,12,0,0" MaxWidth="900" HorizontalAlignment="Left">
+            <!-- Mises à jour : réglage automatique + action manuelle + statut. -->
+            <Border Style="{StaticResource CardBorder}" Margin="0,0,0,16">
+                <StackPanel>
+                    <TextBlock Text="Mises à jour" FontWeight="SemiBold" Margin="0,0,0,8"/>
+                    <CheckBox Content="Vérifier automatiquement les mises à jour au démarrage"
+                              IsChecked="{Binding AutoUpdateEnabled}" Margin="0,0,0,10"/>
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,10"
+                                ToolTip="Main : versions stables (branche main). Dev : versions de test (branche dev, tag en -dev).">
+                        <TextBlock Text="Canal" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                        <ComboBox Width="120" ItemsSource="{Binding UpdateChannelChoices}"
+                                  SelectedItem="{Binding UpdateChannel}"/>
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal">
+                        <Button Content="Vérifier maintenant" Style="{StaticResource SecondaryButton}"
+                                Command="{Binding CheckForUpdatesCommand}" IsEnabled="{Binding IsCheckingForUpdate, Converter={StaticResource InverseBool}}"/>
+                        <Button Content="Télécharger et installer" Style="{StaticResource PrimaryButton}" Margin="8,0,0,0"
+                                Command="{Binding InstallUpdateCommand}" Visibility="{Binding UpdateAvailable, Converter={StaticResource BoolToVis}}"
+                                IsEnabled="{Binding IsInstallingUpdate, Converter={StaticResource InverseBool}}"/>
+                    </StackPanel>
+                    <TextBlock Text="{Binding UpdateStatusMessage}" TextWrapping="Wrap" Margin="0,10,0,0" Foreground="{StaticResource BrushPrimary}"/>
+                </StackPanel>
+            </Border>
+            <!-- Contrat de licence utilisateur final : relecture seule (accepté au premier lancement, voir App.Eula.cs). -->
+            <Border Style="{StaticResource CardBorder}" Margin="0,0,0,16">
+                <StackPanel>
+                    <TextBlock Text="Contrat de licence" FontWeight="SemiBold" Margin="0,0,0,4"/>
+                    <TextBlock Text="Contrat de licence utilisateur final (CLUF) accepté lors de l'installation du logiciel." Style="{StaticResource SectionText}" Margin="0,0,0,10" TextWrapping="Wrap"/>
+                    <Button Content="Lire le contrat de licence (CLUF)" Style="{StaticResource SecondaryButton}" Command="{Binding ShowEulaCommand}" HorizontalAlignment="Left"/>
+                </StackPanel>
+            </Border>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+        </TabControl>
+    </DockPanel>
+</UserControl>

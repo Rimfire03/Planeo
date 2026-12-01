@@ -1,0 +1,44 @@
+namespace Planeo.Core.Models;
+
+/// <summary>Récurrence d'une intervention de maintenance préventive (null = intervention ponctuelle).</summary>
+public enum Recurrence { Hebdo = 0, Mensuel = 1, Trimestriel = 2, Semestriel = 3, Annuel = 4 }
+
+/// <summary>Technicien de maintenance auquel des interventions sont affectées.</summary>
+public class Technician : ISiteScoped
+{
+    public int Id { get; set; }
+    public int SiteId { get; set; }
+    public string Nom { get; set; } = string.Empty;
+
+    /// <summary>Couleur d'affichage au format #RRGGBB.</summary>
+    public string Couleur { get; set; } = "#2563EB";
+
+    /// <summary>Technicien inactif : n'est plus proposé pour de nouvelles interventions, l'historique est conservé.</summary>
+    public bool Inactif { get; set; }
+    public int Ordre { get; set; }
+}
+
+/// <summary>Intervention de maintenance planifiée à une date, affectée ou non à un technicien. Quand une intervention
+/// récurrente est terminée, la suivante est créée automatiquement (voir <see cref="Services.PlanningService.Complete"/>).</summary>
+public class MaintenanceTask : ISiteScoped
+{
+    public int Id { get; set; }
+    public int SiteId { get; set; }
+    public string Titre { get; set; } = string.Empty;
+
+    /// <summary>Équipement ou local concerné (texte libre).</summary>
+    public string Equipement { get; set; } = string.Empty;
+    public string Notes { get; set; } = string.Empty;
+    public int? TechnicianId { get; set; }
+    public Technician? Technician { get; set; }
+
+    /// <summary>Jour prévu de l'intervention.</summary>
+    public DateTime Date { get; set; } = DateTime.Today;
+
+    /// <summary>Durée estimée, en minutes (sert à la charge par technicien).</summary>
+    public int DureeMinutes { get; set; } = 60;
+    public Recurrence? Recurrence { get; set; }
+    public bool Done { get; set; }
+    public DateTime? CompletedAt { get; set; }
+    public string CompletedBy { get; set; } = string.Empty;
+}

@@ -1,0 +1,25 @@
+<Application x:Class="Planeo.App"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:Planeo"
+             xmlns:vm="clr-namespace:Planeo.ViewModels"
+             xmlns:views="clr-namespace:Planeo.Views"
+             xmlns:conv="clr-namespace:Planeo.Converters">
+    <Application.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="pack://application:,,,/TomLine.UI.Wpf;component/Themes/TomLineTheme.xaml"/>
+                <ResourceDictionary Source="Styles/Controls.xaml"/>
+            </ResourceDictionary.MergedDictionaries>
+
+            <conv:BoolToVisibilityConverter x:Key="BoolToVis"/>
+            <conv:InverseBoolConverter x:Key="InverseBool"/>
+            <conv:NullToCollapsedConverter x:Key="NullToCollapsed"/>
+
+            <DataTemplate DataType="{x:Type vm:SettingsViewModel}"><views:SettingsView/></DataTemplate>
+            <DataTemplate DataType="{x:Type vm:HelpViewModel}"><views:HelpView/></DataTemplate>
+            <DataTemplate DataType="{x:Type vm:PlanningViewModel}"><views:PlanningView/></DataTemplate>
+            <DataTemplate DataType="{x:Type vm:TechniciansViewModel}"><views:TechniciansView/></DataTemplate>
+        </ResourceDictionary>
+    </Application.Resources>
+</Application>

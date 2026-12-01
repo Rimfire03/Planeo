@@ -1,0 +1,41 @@
+<UserControl x:Class="Planeo.Views.TechniciansView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <DockPanel Margin="24">
+        <StackPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+            <TextBlock Text="Techniciens" Style="{StaticResource HeaderText}"/>
+            <TextBlock Text="Techniciens de maintenance auxquels les interventions sont affectées. Un technicien inactif n'est plus proposé pour de nouvelles interventions." Style="{StaticResource SectionText}" Margin="0,4,0,10" TextWrapping="Wrap"/>
+            <Button Content="+ Nouveau technicien" Style="{StaticResource PrimaryButton}" Command="{Binding AddCommand}" HorizontalAlignment="Left"/>
+        </StackPanel>
+        <DataGrid ItemsSource="{Binding Rows}" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" HeadersVisibility="Column" RowHeight="36">
+            <DataGrid.Columns>
+                <DataGridTemplateColumn Header="Technicien" Width="*" MinWidth="200">
+                    <DataGridTemplateColumn.CellTemplate>
+                        <DataTemplate>
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <Ellipse Width="12" Height="12" Fill="{Binding Couleur}" Margin="0,0,8,0"/>
+                                <TextBlock Text="{Binding Nom}"/>
+                            </StackPanel>
+                        </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+                <DataGridTextColumn Header="Statut" Binding="{Binding Statut}" Width="100"/>
+                <DataGridTextColumn Header="À faire" Binding="{Binding OpenTasks}" Width="90"/>
+                <DataGridTemplateColumn Width="300">
+                    <DataGridTemplateColumn.CellTemplate>
+                        <DataTemplate>
+                            <StackPanel Orientation="Horizontal">
+                                <Button Content="Modifier" Style="{StaticResource SecondaryButton}" Padding="8,3" Margin="0,0,6,0"
+                                        Command="{Binding DataContext.EditRowCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"/>
+                                <Button Content="{Binding ToggleLabel}" Style="{StaticResource SecondaryButton}" Padding="8,3" Margin="0,0,6,0"
+                                        Command="{Binding DataContext.ToggleActiveCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"/>
+                                <Button Content="Supprimer" Style="{StaticResource DangerButton}" Padding="8,3"
+                                        Command="{Binding DataContext.DeleteCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"/>
+                            </StackPanel>
+                        </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+            </DataGrid.Columns>
+        </DataGrid>
+    </DockPanel>
+</UserControl>

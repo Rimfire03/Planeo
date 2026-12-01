@@ -1,0 +1,9 @@
+bin/
+obj/
+*.user
+.vs/
+.remember/
+
+# La base de données ne doit jamais être versionnée (données de production) :
+# au premier lancement sans DB, l'application propose d'en créer une nouvelle ou d'en choisir une.
+src/Planeo/data/

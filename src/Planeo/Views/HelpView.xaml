@@ -1,0 +1,41 @@
+<UserControl x:Class="Planeo.Views.HelpView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <ScrollViewer Margin="24">
+        <StackPanel MaxWidth="760" HorizontalAlignment="Left">
+            <TextBlock Text="Aide" Style="{StaticResource HeaderText}"/>
+            <TextBlock Text="Fonctionnement de Planeo." Style="{StaticResource SectionText}" Margin="0,4,0,16"/>
+
+            <Border Style="{StaticResource CardBorder}" Margin="0,0,0,16">
+                <StackPanel>
+                    <TextBlock Text="Techniciens" FontWeight="SemiBold" Margin="0,0,0,6"/>
+                    <TextBlock Style="{StaticResource SectionText}" TextWrapping="Wrap">
+                        Le menu « Techniciens » liste les techniciens de maintenance (nom, couleur). Un technicien inactif
+                        n'est plus proposé pour de nouvelles interventions ; son historique est conservé.
+                    </TextBlock>
+                </StackPanel>
+            </Border>
+
+            <Border Style="{StaticResource CardBorder}" Margin="0,0,0,16">
+                <StackPanel>
+                    <TextBlock Text="Planning" FontWeight="SemiBold" Margin="0,0,0,6"/>
+                    <TextBlock Style="{StaticResource SectionText}" TextWrapping="Wrap">
+                        Le menu « Planning » affiche les interventions d'une semaine, pour tous les techniciens ou pour un seul.
+                        Ajoutez une intervention (équipement, date, durée, technicien, récurrence), modifiez-la ou supprimez-la.
+                        « Terminer » marque l'intervention faite ; si elle est récurrente (hebdomadaire à annuelle), la suivante
+                        est créée automatiquement, à la date prévue plus un pas de récurrence.
+                    </TextBlock>
+                </StackPanel>
+            </Border>
+
+            <Border Style="{StaticResource CardBorder}" Margin="0,0,0,16">
+                <StackPanel>
+                    <TextBlock Text="Notifications" FontWeight="SemiBold" Margin="0,0,0,6"/>
+                    <TextBlock Style="{StaticResource SectionText}" TextWrapping="Wrap">
+                        « Notifications » liste les interventions en retard (jour passé, non faites) et celles du jour.
+                    </TextBlock>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>
