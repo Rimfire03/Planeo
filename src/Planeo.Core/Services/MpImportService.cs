@@ -20,7 +20,9 @@ public static class MpImportService
     public static readonly Dictionary<string, string> DefaultAliases = new(StringComparer.OrdinalIgnoreCase)
     {
         ["CHAUF M MAINTENANCE"] = "CVC Moulins",
-        ["CHAUF Y MAINTENANCE"] = "CVC Yzeure"
+        ["CHAUF Y MAINTENANCE"] = "CVC Yzeure",
+        ["PLOMB MOULINS"] = "Plomberie Moulins",
+        ["PLOMB YZEURE"] = "Plomberie Yzeure"
     };
 
     /// <summary>Lit les lignes d'export : une ligne commence par « Date », puis le n° de MP ; une cellule (observations) peut
@@ -64,8 +66,17 @@ public static class MpImportService
         foreach (var r in records)
         {
             if (known.Contains(r.Numero)) { skipped++; continue; }
-            var tradeName = DefaultAliases.GetValueOrDefault(r.Corps, r.Corps);
+            var aliased = DefaultAliases.TryGetValue(r.Corps, out var tradeName);
+            tradeName ??= r.Corps;
             var trade = trades.FirstOrDefault(t => t.Nom.Equals(tradeName, StringComparison.OrdinalIgnoreCase));
+            if (trade is null && aliased)
+            {
+                // Corps de métier connu mais pas encore créé (ex. Plomberie) : créé à la volée.
+                trade = new Trade { Nom = tradeName };
+                db.Trades.Add(trade);
+                db.SaveChanges();
+                trades.Add(trade);
+            }
             if (trade is null) { unmatched.Add($"MP {r.Numero} : corps de métier « {r.Corps} » inconnu"); continue; }
 
             var tech = technicians.FirstOrDefault(t => t.Nom.Equals(r.TechnicienInterne, StringComparison.OrdinalIgnoreCase));

@@ -82,6 +82,19 @@ public class TradesTests
     }
 
     [Fact]
+    public void ImportCreatesKnownMissingTrade()
+    {
+        var factory = new DbContextFactory(TempDb());
+        factory.EnsureDatabaseUpToDate("0.0.0");
+        using var db = factory.Create();
+        var line = "Date\t4042\tFLEXIBLES\tPreventive\t\tMixte\tPLOMB MOULINS\t\t1092\t0\t\t232\tEOH\t\t\t\tOBS\r\nMETTRE MAIL\t0\tDate/Compteur de MP\r\n";
+        var r = MpImportService.Import(db, MpImportService.Parse(line), new DateTime(2026, 1, 5));
+        Assert.Equal(1, r.Added);
+        Assert.Equal(1092, db.MaintenanceTasks.Single().FrequenceJours);
+        Assert.Equal("Plomberie Moulins", db.Trades.Single(t => t.Id == db.MaintenanceTasks.Single().TradeId).Nom);
+    }
+
+    [Fact]
     public void FrequencyInDaysDrivesNextDate()
     {
         var factory = new DbContextFactory(TempDb());
