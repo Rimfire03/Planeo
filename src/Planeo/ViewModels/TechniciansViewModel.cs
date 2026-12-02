@@ -8,7 +8,7 @@ using Planeo.Services;
 
 namespace Planeo.ViewModels;
 
-public sealed record TechnicianRow(Technician Technician, int OpenTasks, string Trades)
+public sealed record TechnicianRow(Technician Technician, string Trades)
 {
     public string Nom => Technician.Nom;
     public string Couleur => Technician.Couleur;
@@ -28,13 +28,11 @@ public partial class TechniciansViewModel : ObservableObject
     private void Load()
     {
         Rows.Clear();
-        var open = App.Db.MaintenanceTasks.AsNoTracking().Where(t => !t.Done && t.TechnicianId != null)
-            .GroupBy(t => t.TechnicianId!.Value).Select(g => new { Id = g.Key, N = g.Count() }).ToDictionary(x => x.Id, x => x.N);
         var names = App.Db.Trades.AsNoTracking().ToDictionary(x => x.Id, x => x.Nom);
         var byTech = App.Db.TechnicianTrades.AsNoTracking().ToList().Where(l => names.ContainsKey(l.TradeId))
             .GroupBy(l => l.TechnicianId).ToDictionary(g => g.Key, g => string.Join(", ", g.Select(l => names[l.TradeId]).OrderBy(n => n)));
         foreach (var t in App.Db.Technicians.AsNoTracking().OrderBy(t => t.Inactif).ThenBy(t => t.Ordre).ThenBy(t => t.Nom).ToList())
-            Rows.Add(new TechnicianRow(t, open.GetValueOrDefault(t.Id), byTech.GetValueOrDefault(t.Id, "")));
+            Rows.Add(new TechnicianRow(t, byTech.GetValueOrDefault(t.Id, "")));
     }
 
     /// <summary>Saisie d'un technicien ; <paramref name="tradeIds"/> reçoit les corps de métier cochés (null = inchangé).</summary>
@@ -106,7 +104,7 @@ public partial class TechniciansViewModel : ObservableObject
     {
         if (!App.GuardWritable()) return;
         if (!App.Dialogs.ShowConfirm("Supprimer le technicien",
-                $"Supprimer « {row.Nom} » ? Ses interventions sont conservées mais deviennent non affectées. Pour garder l'historique, préférez « Désactiver »."))
+                $"Supprimer « {row.Nom} » ? Pour garder l'historique, préférez « Désactiver »."))
             return;
         App.Db.Technicians.Remove(App.Db.Technicians.First(x => x.Id == row.Technician.Id));
         App.Db.SaveChanges();

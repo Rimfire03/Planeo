@@ -15,7 +15,30 @@ internal static class DatabaseMigrations
         (3, "Interventions : corps de métier et techniciens requis", AddTaskTradeColumns),
         (4, "Interventions : n° de MP, fréquence et tolérance en jours", AddTaskMpColumns),
         (5, "MP : type, mode et prestataire", AddTaskMpTextColumns),
+        (6, "MP : suppression des données mode, prestataire, technicien, tolérance", ClearRemovedMpData),
     };
+
+    /// <summary>Mode, prestataire, technicien et tolérance ne sont plus gérés : leurs valeurs sont effacées (les colonnes restent,
+    /// vides et ignorées par l'application : les supprimer exigerait de reconstruire la table sur SQLite et de défaire des
+    /// contraintes sur les serveurs) et les lignes correspondantes des notes sont retirées.</summary>
+    private static void ClearRemovedMpData(PlaneoDbContext db)
+    {
+        var p = db.Provider;
+        foreach (var (col, value) in new[] { ("Mode", "''"), ("Prestataire", "''"), ("ToleranceJours", "0"), ("TechnicianId", "NULL") })
+        {
+            var exists = p == Services.DatabaseProvider.Sqlite ? SchemaInspector.GetColumns(db, "MaintenanceTasks").Contains(col) : ServerSql.ColumnExists(db, "MaintenanceTasks", col);
+            if (exists) db.Database.ExecuteSqlRaw($"UPDATE {ServerSql.Q(p, "MaintenanceTasks")} SET {ServerSql.Q(p, col)} = {value}");
+        }
+
+        string[] removed = { "Prestataire", "Technicien", "MP n°" };
+        foreach (var t in db.MaintenanceTasks.IgnoreQueryFilters().Where(t => t.Notes != "").ToList())
+        {
+            var kept = t.Notes.Replace("\r\n", "\n").Split('\n').Where(l => !removed.Any(r => l.StartsWith(r, StringComparison.OrdinalIgnoreCase))).ToList();
+            var notes = string.Join("\n", kept).Trim();
+            if (notes != t.Notes) t.Notes = notes;
+        }
+        db.SaveChanges();
+    }
 
     private static void AddTaskMpTextColumns(PlaneoDbContext db)
     {
@@ -89,6 +112,7 @@ internal static class DatabaseMigrations
         (3, "Interventions : corps de métier et techniciens requis", AddTaskTradeColumns),
         (4, "Interventions : n° de MP, fréquence et tolérance en jours", AddTaskMpColumns),
         (5, "MP : type, mode et prestataire", AddTaskMpTextColumns),
+        (6, "MP : suppression des données mode, prestataire, technicien, tolérance", ClearRemovedMpData),
     };
 
     internal static IReadOnlyList<(int Version, string Description, Action<PlaneoDbContext> Apply)> ServerPlan(int fromVersion)

@@ -13,15 +13,14 @@ public static class NotificationService
     public static List<AppNotification> Build(PlaneoDbContext db, DateTime today)
     {
         today = today.Date;
-        var open = db.MaintenanceTasks.AsNoTracking().Include(t => t.Technician)
+        var open = db.MaintenanceTasks.AsNoTracking()
             .Where(t => !t.Done && t.Date <= today).OrderBy(t => t.Date).ToList();
         return open.Select(t =>
         {
             var late = t.Date < today;
-            var who = t.Technician?.Nom ?? "non affectée";
             var what = t.Equipement.Length > 0 ? $"{t.Titre} - {t.Equipement}" : t.Titre;
             return new AppNotification(late ? NotificationLevel.Late : NotificationLevel.Pending,
-                (late ? "Intervention en retard : " : "Intervention du jour : ") + what, $"{t.Date:dd/MM/yyyy} - {who}", t.Date);
+                (late ? "Intervention en retard : " : "Intervention du jour : ") + what, $"{t.Date:dd/MM/yyyy}", t.Date);
         }).ToList();
     }
 

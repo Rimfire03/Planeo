@@ -68,7 +68,7 @@ public class TradesTests
         var factory = new DbContextFactory(TempDb());
         factory.EnsureDatabaseUpToDate("0.0.0");
         using var db = factory.Create();
-        db.AddRange(new Trade { Nom = "CVC Moulins" }, new Trade { Nom = "CVC Yzeure" }, new Technician { Nom = "Aussert" });
+        db.AddRange(new Trade { Nom = "CVC Moulins" }, new Trade { Nom = "CVC Yzeure" });
         db.SaveChanges();
         var first = MpImportService.Import(db, MpImportService.Parse(Sample), new DateTime(2026, 1, 5));
         Assert.Equal(3, first.Added);
@@ -78,7 +78,6 @@ public class TradesTests
         Assert.Equal(3, again.Skipped);
         var yzeure = db.Trades.Single(t => t.Nom == "CVC Yzeure");
         Assert.Equal(4888, db.MaintenanceTasks.Single(t => t.TradeId == yzeure.Id).NumeroMp);
-        Assert.NotNull(db.MaintenanceTasks.Single(t => t.NumeroMp == 4844).TechnicianId);
     }
 
     [Fact]
@@ -91,15 +90,37 @@ public class TradesTests
         var r = MpImportService.Import(db, MpImportService.Parse(line), new DateTime(2026, 1, 5));
         Assert.Equal(1, r.Added);
         Assert.Equal(1092, db.MaintenanceTasks.Single().FrequenceJours);
-        Assert.Equal(("Preventive", "Mixte", "EOH"), (db.MaintenanceTasks.Single().TypeMp, db.MaintenanceTasks.Single().Mode, db.MaintenanceTasks.Single().Prestataire));
+        Assert.Equal("Preventive", db.MaintenanceTasks.Single().TypeMp);
         // MP importée par une version antérieure (sans type/mode/prestataire) : complétée au ré-import, sans doublon.
         var old = db.MaintenanceTasks.Single();
-        (old.TypeMp, old.Mode, old.Prestataire) = ("", "", "");
+        old.TypeMp = "";
         db.SaveChanges();
         var again = MpImportService.Import(db, MpImportService.Parse(line), new DateTime(2026, 1, 5));
         Assert.Equal(0, again.Added);
-        Assert.Equal("EOH", db.MaintenanceTasks.Single().Prestataire);
+        Assert.Equal("Preventive", db.MaintenanceTasks.Single().TypeMp);
         Assert.Equal("Plomberie Moulins", db.Trades.Single(t => t.Id == db.MaintenanceTasks.Single().TradeId).Nom);
+    }
+
+    [Fact]
+    public void MigrationV6ClearsRemovedMpData()
+    {
+        var path = TempDb();
+        var factory = new DbContextFactory(path);
+        factory.EnsureDatabaseUpToDate("0.0.0");
+        using (var db = factory.Create())
+        {
+            db.Database.ExecuteSqlRaw("ALTER TABLE \"MaintenanceTasks\" ADD COLUMN \"Mode\" TEXT NOT NULL DEFAULT ''");
+            db.Database.ExecuteSqlRaw("ALTER TABLE \"MaintenanceTasks\" ADD COLUMN \"Prestataire\" TEXT NOT NULL DEFAULT ''");
+            db.Database.ExecuteSqlRaw("ALTER TABLE \"MaintenanceTasks\" ADD COLUMN \"ToleranceJours\" INTEGER NOT NULL DEFAULT 0");
+            db.Database.ExecuteSqlRaw("INSERT INTO \"MaintenanceTasks\" (SiteId, Titre, Equipement, Notes, Date, DureeMinutes, Done, CompletedBy, TechniciensRequis, FrequenceJours, TypeMp, Mode, Prestataire, ToleranceJours) VALUES (1, 'T', '', 'Prestataire : EOH' || char(10) || 'Contrat n° 5' || char(10) || 'Technicien : X', '2026-01-01', 60, 0, '', 1, 30, 'Preventive', 'Mixte', 'EOH', 7)");
+            db.Database.ExecuteSqlRaw("PRAGMA user_version = 5;");
+        }
+        Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+        new DbContextFactory(path).EnsureDatabaseUpToDate("0.0.0");
+        using var after = new DbContextFactory(path).Create();
+        Assert.Equal("Contrat n° 5", after.MaintenanceTasks.Single().Notes);
+        Assert.Equal(0L, after.Database.SqlQueryRaw<long>("SELECT ToleranceJours AS Value FROM MaintenanceTasks").Single());
+        Assert.Equal("", after.Database.SqlQueryRaw<string>("SELECT Prestataire AS Value FROM MaintenanceTasks").Single());
     }
 
     [Fact]

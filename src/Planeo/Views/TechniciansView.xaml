@@ -4,7 +4,7 @@
     <DockPanel Margin="24">
         <StackPanel DockPanel.Dock="Top" Margin="0,0,0,12">
             <TextBlock Text="Techniciens" Style="{StaticResource HeaderText}"/>
-            <TextBlock Text="Techniciens de maintenance auxquels les interventions sont affectées. Un technicien inactif n'est plus proposé pour de nouvelles interventions." Style="{StaticResource SectionText}" Margin="0,4,0,10" TextWrapping="Wrap"/>
+            <TextBlock Text="Techniciens de maintenance et leurs corps de métier. Un technicien inactif reste dans la liste mais n'est plus proposé." Style="{StaticResource SectionText}" Margin="0,4,0,10" TextWrapping="Wrap"/>
             <Button Content="+ Nouveau technicien" Style="{StaticResource PrimaryButton}" Command="{Binding AddCommand}" HorizontalAlignment="Left"/>
         </StackPanel>
         <DataGrid ItemsSource="{Binding Rows}" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" HeadersVisibility="Column" RowHeight="36">
@@ -21,7 +21,6 @@
                 </DataGridTemplateColumn>
                 <DataGridTextColumn Header="Corps de métier" Binding="{Binding Trades}" Width="220"/>
                 <DataGridTextColumn Header="Statut" Binding="{Binding Statut}" Width="100"/>
-                <DataGridTextColumn Header="À faire" Binding="{Binding OpenTasks}" Width="90"/>
                 <DataGridTemplateColumn Width="300">
                     <DataGridTemplateColumn.CellTemplate>
                         <DataTemplate>

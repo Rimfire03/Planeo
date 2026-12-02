@@ -33,7 +33,7 @@ public class TechnicianTrade
     public int TradeId { get; set; }
 }
 
-/// <summary>Intervention de maintenance planifiée à une date, affectée ou non à un technicien. Quand une intervention
+/// <summary>Intervention de maintenance planifiée à une date. Quand une intervention
 /// récurrente est terminée, la suivante est créée automatiquement (voir <see cref="Services.PlanningService.Complete"/>).</summary>
 public class MaintenanceTask : ISiteScoped
 {
@@ -44,9 +44,6 @@ public class MaintenanceTask : ISiteScoped
     /// <summary>Équipement ou local concerné (texte libre).</summary>
     public string Equipement { get; set; } = string.Empty;
     public string Notes { get; set; } = string.Empty;
-    public int? TechnicianId { get; set; }
-    public Technician? Technician { get; set; }
-
     /// <summary>Corps de métier de l'intervention (null = aucun). Simple identifiant : la suppression d'un corps de métier
     /// remet ce champ à null côté application (voir TradesViewModel).</summary>
     public int? TradeId { get; set; }
@@ -57,17 +54,8 @@ public class MaintenanceTask : ISiteScoped
     /// <summary>Type de MP (Preventive, Contrôle, Tâches récurrentes…).</summary>
     public string TypeMp { get; set; } = string.Empty;
 
-    /// <summary>Interne, Externe ou Mixte.</summary>
-    public string Mode { get; set; } = string.Empty;
-
-    /// <summary>Prestataire extérieur (vide si interne).</summary>
-    public string Prestataire { get; set; } = string.Empty;
-
     /// <summary>Récurrence en jours (0 = aucune ; si &gt; 0, elle remplace <see cref="Recurrence"/> pour la reconduction).</summary>
     public int FrequenceJours { get; set; }
-
-    /// <summary>Tolérance de réalisation, en jours.</summary>
-    public int ToleranceJours { get; set; }
 
     /// <summary>Nombre de techniciens nécessaires pour réaliser l'intervention.</summary>
     public int TechniciensRequis { get; set; } = 1;
