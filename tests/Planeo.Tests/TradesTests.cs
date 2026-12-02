@@ -112,7 +112,7 @@ public class TradesTests
             db.Database.ExecuteSqlRaw("ALTER TABLE \"MaintenanceTasks\" ADD COLUMN \"Mode\" TEXT NOT NULL DEFAULT ''");
             db.Database.ExecuteSqlRaw("ALTER TABLE \"MaintenanceTasks\" ADD COLUMN \"Prestataire\" TEXT NOT NULL DEFAULT ''");
             db.Database.ExecuteSqlRaw("ALTER TABLE \"MaintenanceTasks\" ADD COLUMN \"ToleranceJours\" INTEGER NOT NULL DEFAULT 0");
-            db.Database.ExecuteSqlRaw("INSERT INTO \"MaintenanceTasks\" (SiteId, Titre, Equipement, Notes, Date, DureeMinutes, Done, CompletedBy, TechniciensRequis, FrequenceJours, TypeMp, Mode, Prestataire, ToleranceJours) VALUES (1, 'T', '', 'Prestataire : EOH' || char(10) || 'Contrat n° 5' || char(10) || 'Technicien : X', '2026-01-01', 60, 0, '', 1, 30, 'Preventive', 'Mixte', 'EOH', 7)");
+            db.Database.ExecuteSqlRaw("INSERT INTO \"MaintenanceTasks\" (SiteId, Titre, Equipement, Notes, Date, DureeMinutes, Done, CompletedBy, TechniciensRequis, FrequenceJours, TypeMp, Famille, Mode, Prestataire, ToleranceJours) VALUES (1, 'T', '', 'Prestataire : EOH' || char(10) || 'Contrat n° 5' || char(10) || 'Technicien : X', '2026-01-01', 60, 0, '', 1, 30, 'Preventive', '', 'Mixte', 'EOH', 7)");
             db.Database.ExecuteSqlRaw("PRAGMA user_version = 5;");
         }
         Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
@@ -121,6 +121,28 @@ public class TradesTests
         Assert.Equal("Contrat n° 5", after.MaintenanceTasks.Single().Notes);
         Assert.Equal(0L, after.Database.SqlQueryRaw<long>("SELECT ToleranceJours AS Value FROM MaintenanceTasks").Single());
         Assert.Equal("", after.Database.SqlQueryRaw<string>("SELECT Prestataire AS Value FROM MaintenanceTasks").Single());
+    }
+
+    [Fact]
+    public void FamilleLivesOnlyWithItsMps()
+    {
+        var factory = new DbContextFactory(TempDb());
+        factory.EnsureDatabaseUpToDate("0.0.0");
+        using var db = factory.Create();
+        var trade = new Trade { Nom = "CVC Moulins" };
+        db.Trades.Add(trade);
+        db.SaveChanges();
+        var a = new MaintenanceTask { Titre = "A", TradeId = trade.Id };
+        var b = new MaintenanceTask { Titre = "B", TradeId = trade.Id };
+        db.MaintenanceTasks.AddRange(a, b);
+        db.SaveChanges();
+        Assert.Equal("Filtres", FamilleService.Set(db, a.Id, " Filtres "));
+        Assert.Equal("Filtres", FamilleService.Set(db, b.Id, "filtres"));
+        Assert.Equal(new[] { "Filtres" }, FamilleService.Names(db, trade.Id));
+        FamilleService.Set(db, a.Id, "");
+        Assert.Equal(new[] { "Filtres" }, FamilleService.Names(db, trade.Id));
+        FamilleService.Set(db, b.Id, null);
+        Assert.Empty(FamilleService.Names(db, trade.Id));
     }
 
     [Fact]

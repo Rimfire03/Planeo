@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.EntityFrameworkCore;
 using Planeo.Core.Models;
+using Planeo.Core.Services;
 using Planeo.Services;
 
 namespace Planeo.ViewModels;
@@ -11,6 +12,7 @@ public sealed record MpRow(MaintenanceTask Task)
 {
     public string Numero => Task.NumeroMp?.ToString() ?? "";
     public string Titre => Task.Titre;
+    public string Famille => Task.Famille;
     public string TypeMp => Task.TypeMp;
     public string Frequence => Task.FrequenceJours > 0 ? $"{Task.FrequenceJours} j" : "";
     public string Requis => Task.TechniciensRequis.ToString();
@@ -24,6 +26,9 @@ public partial class MpListViewModel : ObservableObject
     private readonly int _tradeId;
 
     public string Title { get; }
+
+    /// <summary>Familles existantes du corps de métier (celles de ses MP).</summary>
+    public List<string> Familles { get; private set; } = new();
     public ObservableCollection<MpRow> Rows { get; } = new();
 
     [ObservableProperty] private string _search = "";
@@ -45,10 +50,19 @@ public partial class MpListViewModel : ObservableObject
         var q = Search.Trim();
         var shown = q.Length == 0 ? all : all.Where(t => t.Titre.Contains(q, StringComparison.OrdinalIgnoreCase)
             || (t.NumeroMp?.ToString() ?? "").Contains(q)
-            || t.Notes.Contains(q, StringComparison.OrdinalIgnoreCase)).ToList();
+            || t.Famille.Contains(q, StringComparison.OrdinalIgnoreCase) || t.Notes.Contains(q, StringComparison.OrdinalIgnoreCase)).ToList();
+        Familles = FamilleService.Names(App.Db, _tradeId);
         Rows.Clear();
         foreach (var t in shown) Rows.Add(new MpRow(t));
         CountText = q.Length == 0 ? $"{all.Count} MP" : $"{shown.Count} sur {all.Count} MP";
+    }
+
+    /// <summary>Affecte (ou retire, si vide) la famille d'une MP ; une famille sans MP disparaît d'elle-même.</summary>
+    public void SetFamille(MpRow row, string? famille)
+    {
+        if (!App.GuardWritable()) return;
+        FamilleService.Set(App.Db, row.Task.Id, famille);
+        Load();
     }
 
     [RelayCommand]

@@ -16,6 +16,7 @@ internal static class DatabaseMigrations
         (4, "Interventions : n° de MP, fréquence et tolérance en jours", AddTaskMpColumns),
         (5, "MP : type, mode et prestataire", AddTaskMpTextColumns),
         (6, "MP : suppression des données mode, prestataire, technicien, tolérance", ClearRemovedMpData),
+        (7, "MP : famille", AddTaskFamille),
     };
 
     /// <summary>Mode, prestataire, technicien et tolérance ne sont plus gérés : leurs valeurs sont effacées (les colonnes restent,
@@ -39,6 +40,9 @@ internal static class DatabaseMigrations
         }
         db.SaveChanges();
     }
+
+    private static void AddTaskFamille(PlaneoDbContext db) =>
+        Add(db, "MaintenanceTasks", "Famille", "TEXT NOT NULL DEFAULT ''", "varchar(100) NOT NULL DEFAULT ''", "varchar(100) NOT NULL DEFAULT ''", "nvarchar(100) NOT NULL DEFAULT ''");
 
     private static void AddTaskMpTextColumns(PlaneoDbContext db)
     {
@@ -113,6 +117,7 @@ internal static class DatabaseMigrations
         (4, "Interventions : n° de MP, fréquence et tolérance en jours", AddTaskMpColumns),
         (5, "MP : type, mode et prestataire", AddTaskMpTextColumns),
         (6, "MP : suppression des données mode, prestataire, technicien, tolérance", ClearRemovedMpData),
+        (7, "MP : famille", AddTaskFamille),
     };
 
     internal static IReadOnlyList<(int Version, string Description, Action<PlaneoDbContext> Apply)> ServerPlan(int fromVersion)

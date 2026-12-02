@@ -57,6 +57,10 @@ public class MaintenanceTask : ISiteScoped
     /// <summary>Récurrence en jours (0 = aucune ; si &gt; 0, elle remplace <see cref="Recurrence"/> pour la reconduction).</summary>
     public int FrequenceJours { get; set; }
 
+    /// <summary>Famille de la MP (texte libre, vide = aucune). Il n'y a pas de table : une famille n'existe que tant qu'au moins
+    /// une MP du corps de métier la porte, donc elle disparaît d'elle-même avec sa dernière MP.</summary>
+    public string Famille { get; set; } = string.Empty;
+
     /// <summary>Nombre de techniciens nécessaires pour réaliser l'intervention.</summary>
     public int TechniciensRequis { get; set; } = 1;
 
