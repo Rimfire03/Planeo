@@ -13,6 +13,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
     public NavigationItem PlanningItem { get; }
     public NavigationItem TechniciansItem { get; }
+    public NavigationItem TradesItem { get; }
     public NavigationItem HelpItem { get; } = new("Aide", "❓", () => new HelpViewModel());
     public NavigationItem SettingsItem { get; }
     public NavigationItem NotificationsItem { get; }
@@ -48,12 +49,14 @@ public partial class MainViewModel : ObservableObject, IDisposable
     {
         PlanningItem = new NavigationItem("Planning", "📅", () => new PlanningViewModel());
         TechniciansItem = new NavigationItem("Techniciens", "👷", () => new TechniciansViewModel());
+        TradesItem = new NavigationItem("Corps de métier", "🛠", () => new TradesViewModel());
         SettingsItem = new NavigationItem("Paramètres", "⚙", () => new SettingsViewModel(this));
         NotificationsItem = new NavigationItem("Notifications", "🔔", () => new TomLine.UI.Wpf.Controls.NotificationCenterView(CenterNotifications, _ => { },
             "Interventions en retard et interventions du jour."));
 
         NavigationItems.Add(PlanningItem);
         NavigationItems.Add(TechniciansItem);
+        NavigationItems.Add(TradesItem);
         RefreshNotificationBadge();
 
         _onLogoChanged = () => OnPropertyChanged(nameof(LogoImage));

@@ -18,6 +18,21 @@ public class Technician : ISiteScoped
     public int Ordre { get; set; }
 }
 
+/// <summary>Corps de métier (électricité, plomberie, CVC...) : un technicien peut en avoir plusieurs.</summary>
+public class Trade : ISiteScoped
+{
+    public int Id { get; set; }
+    public int SiteId { get; set; }
+    public string Nom { get; set; } = string.Empty;
+}
+
+/// <summary>Lien technicien ↔ corps de métier (relation plusieurs-à-plusieurs).</summary>
+public class TechnicianTrade
+{
+    public int TechnicianId { get; set; }
+    public int TradeId { get; set; }
+}
+
 /// <summary>Intervention de maintenance planifiée à une date, affectée ou non à un technicien. Quand une intervention
 /// récurrente est terminée, la suivante est créée automatiquement (voir <see cref="Services.PlanningService.Complete"/>).</summary>
 public class MaintenanceTask : ISiteScoped

@@ -20,6 +20,7 @@
             <DataTemplate DataType="{x:Type vm:HelpViewModel}"><views:HelpView/></DataTemplate>
             <DataTemplate DataType="{x:Type vm:PlanningViewModel}"><views:PlanningView/></DataTemplate>
             <DataTemplate DataType="{x:Type vm:TechniciansViewModel}"><views:TechniciansView/></DataTemplate>
+            <DataTemplate DataType="{x:Type vm:TradesViewModel}"><views:TradesView/></DataTemplate>
         </ResourceDictionary>
     </Application.Resources>
 </Application>

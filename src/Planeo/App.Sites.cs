@@ -20,7 +20,7 @@ public partial class App
 
     /// <summary>La licence couvre la fonctionnalité « multisite » (licence gratuite / bypass : oui, comme pour
     /// tous les modules, voir LicenseManager.HasFeature).</summary>
-    public static bool MultiSiteLicensed => LicenseManager.HasFeature("multisite");
+    public static bool MultiSiteLicensed => false; // Planeo : pas de multisite (un seul site implicite)
 
     /// <summary>Module activé dans Paramètres ET couvert par la licence. Sinon l'application fonctionne en
     /// mono-site : le site actif est conservé, les autres sites restent intacts mais inaccessibles.</summary>

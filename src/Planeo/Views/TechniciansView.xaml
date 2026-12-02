@@ -19,6 +19,7 @@
                         </DataTemplate>
                     </DataGridTemplateColumn.CellTemplate>
                 </DataGridTemplateColumn>
+                <DataGridTextColumn Header="Corps de métier" Binding="{Binding Trades}" Width="220"/>
                 <DataGridTextColumn Header="Statut" Binding="{Binding Statut}" Width="100"/>
                 <DataGridTextColumn Header="À faire" Binding="{Binding OpenTasks}" Width="90"/>
                 <DataGridTemplateColumn Width="300">

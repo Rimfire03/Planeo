@@ -30,6 +30,8 @@ public class PlaneoDbContext : DbContext
     public DbSet<SharedAsset> SharedAssets => Set<SharedAsset>();
     public DbSet<Technician> Technicians => Set<Technician>();
     public DbSet<MaintenanceTask> MaintenanceTasks => Set<MaintenanceTask>();
+    public DbSet<Trade> Trades => Set<Trade>();
+    public DbSet<TechnicianTrade> TechnicianTrades => Set<TechnicianTrade>();
 
     protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
     {
@@ -92,6 +94,10 @@ public class PlaneoDbContext : DbContext
         modelBuilder.Entity<MaintenanceTask>().Property(t => t.Equipement).HasMaxLength(300);
         modelBuilder.Entity<MaintenanceTask>().HasOne(t => t.Technician).WithMany().HasForeignKey(t => t.TechnicianId).OnDelete(DeleteBehavior.SetNull);
         modelBuilder.Entity<MaintenanceTask>().HasIndex(t => t.Date);
+        modelBuilder.Entity<Trade>().Property(t => t.Nom).HasMaxLength(200);
+        modelBuilder.Entity<TechnicianTrade>().HasKey(l => new { l.TechnicianId, l.TradeId });
+        modelBuilder.Entity<TechnicianTrade>().HasOne<Technician>().WithMany().HasForeignKey(l => l.TechnicianId).OnDelete(DeleteBehavior.Cascade);
+        modelBuilder.Entity<TechnicianTrade>().HasOne<Trade>().WithMany().HasForeignKey(l => l.TradeId).OnDelete(DeleteBehavior.Cascade);
 
         // MultiSite : chaque table propre à un site est limitée au site courant du contexte.
         foreach (var type in modelBuilder.Model.GetEntityTypes().Select(e => e.ClrType).Where(t => typeof(ISiteScoped).IsAssignableFrom(t)).ToList())
