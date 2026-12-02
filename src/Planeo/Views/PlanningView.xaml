@@ -3,7 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <DockPanel Margin="24">
         <StackPanel DockPanel.Dock="Top" Margin="0,0,0,12">
-            <TextBlock Text="Planning de maintenance" Style="{StaticResource HeaderText}"/>
+            <TextBlock Text="{Binding Title}" Style="{StaticResource HeaderText}"/>
             <TextBlock Text="{Binding WeekLabel}" Style="{StaticResource SectionText}" Margin="0,4,0,10"/>
             <DockPanel>
                 <Button Content="+ Intervention" Style="{StaticResource PrimaryButton}" Command="{Binding AddCommand}" DockPanel.Dock="Right"/>
@@ -20,7 +20,9 @@
             <DataGrid.Columns>
                 <DataGridTextColumn Header="Jour" Binding="{Binding DateText}" Width="100"/>
                 <DataGridTextColumn Header="Intervention" Binding="{Binding Titre}" Width="*" MinWidth="200"/>
+                <DataGridTextColumn Header="Corps de métier" Binding="{Binding TradeName}" Width="130"/>
                 <DataGridTextColumn Header="Équipement" Binding="{Binding Equipement}" Width="180"/>
+                <DataGridTextColumn Header="Tech. requis" Binding="{Binding Requis}" Width="90"/>
                 <DataGridTemplateColumn Header="Technicien" Width="160">
                     <DataGridTemplateColumn.CellTemplate>
                         <DataTemplate>

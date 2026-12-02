@@ -17,7 +17,19 @@ public partial class TradesViewModel : ObservableObject
 {
     public ObservableCollection<TradeRow> Rows { get; } = new();
 
-    public TradesViewModel() => Load();
+    private readonly MainViewModel _main;
+
+    public TradesViewModel(MainViewModel main)
+    {
+        _main = main;
+        Load();
+    }
+
+    private void Reload()
+    {
+        Load();
+        _main.RefreshTradeItems();
+    }
 
     private void Load()
     {
@@ -51,7 +63,7 @@ public partial class TradesViewModel : ObservableObject
         if (!Edit("Nouveau corps de métier", t)) return;
         App.Db.Trades.Add(t);
         App.Db.SaveChanges();
-        Load();
+        Reload();
     }
 
     [RelayCommand]
@@ -61,7 +73,7 @@ public partial class TradesViewModel : ObservableObject
         var t = App.Db.Trades.First(x => x.Id == row.Trade.Id);
         if (!Edit("Renommer le corps de métier", t)) { App.Db.Entry(t).Reload(); return; }
         App.Db.SaveChanges();
-        Load();
+        Reload();
     }
 
     [RelayCommand]
@@ -69,9 +81,10 @@ public partial class TradesViewModel : ObservableObject
     {
         if (!App.GuardWritable()) return;
         if (!App.Dialogs.ShowConfirm("Supprimer le corps de métier",
-                $"Supprimer « {row.Nom} » ? Il sera retiré des {row.Technicians} technicien(s) concerné(s).")) return;
+                $"Supprimer « {row.Nom} » ? Il sera retiré des {row.Technicians} technicien(s) concerné(s) ; ses interventions sont conservées, sans corps de métier.")) return;
+        App.Db.MaintenanceTasks.Where(x => x.TradeId == row.Trade.Id).ExecuteUpdate(s => s.SetProperty(x => x.TradeId, (int?)null));
         App.Db.Trades.Remove(App.Db.Trades.First(x => x.Id == row.Trade.Id));
         App.Db.SaveChanges();
-        Load();
+        Reload();
     }
 }

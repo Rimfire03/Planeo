@@ -95,6 +95,7 @@ public partial class App : Application
             return;
         }
         ApplyFirstRunTechnician();
+        SeedTrades();
 
         EmptyDataGridLayout.Register();
         Dialogs = new DialogService();

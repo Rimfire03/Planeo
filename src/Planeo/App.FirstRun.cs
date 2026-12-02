@@ -18,6 +18,19 @@ public partial class App
         Db.SaveChanges();
     }
 
+    /// <summary>Crée une seule fois les deux premiers corps de métier (base vide de corps de métier, poste en écriture).</summary>
+    private static void SeedTrades()
+    {
+        if (Settings.TradesSeeded || IsReadOnly) return;
+        if (!Db.Trades.Any())
+        {
+            Db.Trades.AddRange(new Trade { Nom = "CVC Moulins" }, new Trade { Nom = "CVC Yzeure" });
+            Db.SaveChanges();
+        }
+        Settings.TradesSeeded = true;
+        Settings.Save();
+    }
+
     /// <summary>Premier technicien demandé par l'assistant (le site courant est déjà choisi).</summary>
     private static void ApplyFirstRunTechnician()
     {

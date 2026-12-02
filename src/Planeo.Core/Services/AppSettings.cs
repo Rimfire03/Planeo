@@ -35,6 +35,9 @@ public class AppSettings
     /// <summary>Module « MultiSite » (nécessite la fonctionnalité de licence « multisite ») : plusieurs sites aux données séparées, seuls les Paramètres sont communs.</summary>
     public bool MultiSiteEnabled { get; set; } = false;
 
+    /// <summary>Les corps de métier de départ (CVC Moulins, CVC Yzeure) ont déjà été créés : ne pas les recréer s'ils sont supprimés.</summary>
+    public bool TradesSeeded { get; set; } = false;
+
     /// <summary>Site ouvert automatiquement au démarrage (null = demander le site à chaque ouverture).</summary>
     public int? DefaultSiteId { get; set; }
 

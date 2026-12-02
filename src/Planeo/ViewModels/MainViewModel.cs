@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Microsoft.EntityFrameworkCore;
 using Planeo.Core.Models;
 using Planeo.Core.Services;
 using Planeo.Core.Services.Licensing;
@@ -49,7 +50,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
     {
         PlanningItem = new NavigationItem("Planning", "📅", () => new PlanningViewModel());
         TechniciansItem = new NavigationItem("Techniciens", "👷", () => new TechniciansViewModel());
-        TradesItem = new NavigationItem("Corps de métier", "🛠", () => new TradesViewModel());
+        TradesItem = new NavigationItem("Corps de métier", "🛠", () => new TradesViewModel(this));
         SettingsItem = new NavigationItem("Paramètres", "⚙", () => new SettingsViewModel(this));
         NotificationsItem = new NavigationItem("Notifications", "🔔", () => new TomLine.UI.Wpf.Controls.NotificationCenterView(CenterNotifications, _ => { },
             "Interventions en retard et interventions du jour."));
@@ -57,6 +58,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         NavigationItems.Add(PlanningItem);
         NavigationItems.Add(TechniciansItem);
         NavigationItems.Add(TradesItem);
+        RefreshTradeItems();
         RefreshNotificationBadge();
 
         _onLogoChanged = () => OnPropertyChanged(nameof(LogoImage));
@@ -79,6 +81,23 @@ public partial class MainViewModel : ObservableObject, IDisposable
         LicenseManager.Changed += _onLicenseChanged;
 
         SelectedItem = PlanningItem;
+    }
+
+    private readonly List<NavigationItem> _tradeItems = new();
+
+    /// <summary>Une entrée de menu par corps de métier (sous « Planning »), relue après chaque création, renommage ou suppression.</summary>
+    public void RefreshTradeItems()
+    {
+        foreach (var i in _tradeItems) NavigationItems.Remove(i);
+        _tradeItems.Clear();
+        var at = NavigationItems.IndexOf(PlanningItem) + 1;
+        foreach (var t in App.Db.Trades.AsNoTracking().OrderBy(t => t.Nom).ToList())
+        {
+            var id = t.Id;
+            var item = new NavigationItem(t.Nom, "🔧", () => new PlanningViewModel(id));
+            _tradeItems.Add(item);
+            NavigationItems.Insert(at++, item);
+        }
     }
 
     /// <summary>Se détache des événements globaux : à appeler quand ce modèle de vue est remplacé (changement de site).</summary>

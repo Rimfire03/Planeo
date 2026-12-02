@@ -9,9 +9,10 @@ public static class PlanningService
 {
     /// <summary>Interventions dont le jour est dans [<paramref name="from"/>, <paramref name="to"/>[, filtrées par technicien
     /// (<paramref name="technicianId"/> : 0 = non affectées, null = tous).</summary>
-    public static List<MaintenanceTask> Range(PlaneoDbContext db, DateTime from, DateTime to, int? technicianId = null)
+    public static List<MaintenanceTask> Range(PlaneoDbContext db, DateTime from, DateTime to, int? technicianId = null, int? tradeId = null)
     {
         var q = db.MaintenanceTasks.AsNoTracking().Include(t => t.Technician).Where(t => t.Date >= from.Date && t.Date < to.Date);
+        if (tradeId is { } tid) q = q.Where(t => t.TradeId == tid);
         if (technicianId is { } id) q = id == 0 ? q.Where(t => t.TechnicianId == null) : q.Where(t => t.TechnicianId == id);
         return q.OrderBy(t => t.Date).ThenBy(t => t.Titre).ToList();
     }
@@ -31,7 +32,7 @@ public static class PlanningService
             next = new MaintenanceTask
             {
                 Titre = task.Titre, Equipement = task.Equipement, Notes = task.Notes, TechnicianId = task.TechnicianId,
-                DureeMinutes = task.DureeMinutes, Recurrence = rec, Date = Next(rec, task.Date)
+                TradeId = task.TradeId, TechniciensRequis = task.TechniciensRequis, DureeMinutes = task.DureeMinutes, Recurrence = rec, Date = Next(rec, task.Date)
             };
             db.MaintenanceTasks.Add(next);
         }

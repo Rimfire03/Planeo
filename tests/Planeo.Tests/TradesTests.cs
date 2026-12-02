@@ -45,4 +45,20 @@ public class TradesTests
         after.SaveChanges();
         Assert.Equal(1, after.Trades.Count());
     }
+
+    [Fact]
+    public void TaskKeepsTradeAndRequiredTechnicians()
+    {
+        var factory = new DbContextFactory(TempDb());
+        factory.EnsureDatabaseUpToDate("0.0.0");
+        using var db = factory.Create();
+        var trade = new Trade { Nom = "CVC Moulins" };
+        db.Trades.Add(trade);
+        db.SaveChanges();
+        db.MaintenanceTasks.Add(new MaintenanceTask { Titre = "Filtres", TradeId = trade.Id, TechniciensRequis = 2, Recurrence = Recurrence.Mensuel });
+        db.SaveChanges();
+        var next = PlanningService.Complete(db, db.MaintenanceTasks.Single().Id, "test", DateTime.Now)!;
+        Assert.Equal(trade.Id, next.TradeId);
+        Assert.Equal(2, next.TechniciensRequis);
+    }
 }

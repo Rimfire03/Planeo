@@ -47,6 +47,13 @@ public class MaintenanceTask : ISiteScoped
     public int? TechnicianId { get; set; }
     public Technician? Technician { get; set; }
 
+    /// <summary>Corps de métier de l'intervention (null = aucun). Simple identifiant : la suppression d'un corps de métier
+    /// remet ce champ à null côté application (voir TradesViewModel).</summary>
+    public int? TradeId { get; set; }
+
+    /// <summary>Nombre de techniciens nécessaires pour réaliser l'intervention.</summary>
+    public int TechniciensRequis { get; set; } = 1;
+
     /// <summary>Jour prévu de l'intervention.</summary>
     public DateTime Date { get; set; } = DateTime.Today;
 
