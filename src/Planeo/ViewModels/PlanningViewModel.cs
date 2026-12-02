@@ -17,7 +17,7 @@ public sealed record TaskRow(MaintenanceTask Task, DateTime Today, string TradeN
     public string TechnicianColor => Task.Technician?.Couleur ?? "#94A3B8";
     public string Requis => Task.TechniciensRequis.ToString();
     public string Duree => Task.DureeMinutes % 60 == 0 ? $"{Task.DureeMinutes / 60} h" : $"{Task.DureeMinutes} min";
-    public string RecurrenceName => PlanningService.Name(Task.Recurrence);
+    public string RecurrenceName => Task.FrequenceJours > 0 ? $"Tous les {Task.FrequenceJours} j" : PlanningService.Name(Task.Recurrence);
     public bool IsDone => Task.Done;
     public bool IsLate => !Task.Done && Task.Date.Date < Today;
     public string Statut => Task.Done ? "Faite" : IsLate ? "En retard" : "À faire";
@@ -100,7 +100,7 @@ public partial class PlanningViewModel : ObservableObject
         var trades = App.Db.Trades.AsNoTracking().OrderBy(x => x.Nom).ToList();
         var tradeNames = new[] { "(aucun)" }.Concat(trades.Select(x => x.Nom)).ToList();
         var trade = Math.Max(0, trades.FindIndex(x => x.Id == t.TradeId) + 1);
-        var requis = t.TechniciensRequis;
+        var requis = t.TechniciensRequis; var freq = t.FrequenceJours; var tol = t.ToleranceJours;
         var titre = t.Titre; var equip = t.Equipement; var notes = t.Notes; var duree = t.DureeMinutes;
         DateOnly? date = DateOnly.FromDateTime(t.Date);
         var tech = Math.Max(0, technicians.FindIndex(x => x.Id == t.TechnicianId) + 1);
@@ -115,6 +115,8 @@ public partial class PlanningViewModel : ObservableObject
             EditField.DateField("Date prévue", () => date, x => date = x),
             EditField.IntField("Durée estimée (minutes)", () => duree, x => duree = x, required: true),
             EditField.ComboField("Récurrence", RecurrenceNames, () => rec, x => rec = x),
+            EditField.IntField("Fréquence en jours (0 = selon la récurrence)", () => freq, x => freq = x),
+            EditField.IntField("Tolérance (jours)", () => tol, x => tol = x),
             EditField.Multiline("Notes", () => notes, x => notes = x ?? "")
         });
         if (!ok || string.IsNullOrWhiteSpace(titre) || date is null) return false;
@@ -122,6 +124,7 @@ public partial class PlanningViewModel : ObservableObject
         t.TechnicianId = tech > 0 ? technicians[tech - 1].Id : null;
         t.TradeId = trade > 0 ? trades[trade - 1].Id : null;
         t.TechniciensRequis = Math.Max(1, requis);
+        t.FrequenceJours = Math.Max(0, freq); t.ToleranceJours = Math.Max(0, tol);
         t.Date = date.Value.ToDateTime(TimeOnly.MinValue);
         t.DureeMinutes = Math.Max(5, duree);
         t.Recurrence = rec > 0 ? (Recurrence)(rec - 1) : null;

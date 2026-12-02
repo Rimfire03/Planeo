@@ -51,6 +51,15 @@ public class MaintenanceTask : ISiteScoped
     /// remet ce champ à null côté application (voir TradesViewModel).</summary>
     public int? TradeId { get; set; }
 
+    /// <summary>N° de la maintenance préventive dans l'ancienne GMAO (import), sert à ne pas importer deux fois la même.</summary>
+    public int? NumeroMp { get; set; }
+
+    /// <summary>Récurrence en jours (0 = aucune ; si &gt; 0, elle remplace <see cref="Recurrence"/> pour la reconduction).</summary>
+    public int FrequenceJours { get; set; }
+
+    /// <summary>Tolérance de réalisation, en jours.</summary>
+    public int ToleranceJours { get; set; }
+
     /// <summary>Nombre de techniciens nécessaires pour réaliser l'intervention.</summary>
     public int TechniciensRequis { get; set; } = 1;
 

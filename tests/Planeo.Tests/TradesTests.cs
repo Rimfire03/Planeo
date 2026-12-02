@@ -46,6 +46,53 @@ public class TradesTests
         Assert.Equal(1, after.Trades.Count());
     }
 
+    private const string Sample =
+        "Date\t4838\tNETTOYAGE CONDENSEUR\tPreventive\t\tInterne\tCHAUF M MAINTENANCE\t\t183\t56\t\t\t\t\t\t\tNETTOYAGE EN INTERNE\t8\tDate/Compteur de MP\r\n" +
+        "Date\t4844\tMISE A JOUR TABLEAUX\tPreventive\t\tInterne\tCHAUF M MAINTENANCE\tAUSSERT\t365\t3\t\t\t\t\t\t\tMISE A JOUR\t3\tDate/Compteur de MP\r\n" +
+        "Date\t4888\tPOSTE ECS\tPreventive\t\tInterne\tCHAUF Y MAINTENANCE\t\t91\t7\t\t\t\t\t\t\tLIGNE 1\r\n ET COMMANDE SI BESOIN\t7\tDate/Compteur de MP\r\n" +
+        "Date\t9999\tINCONNU\tPreventive\t\tInterne\tAUTRE SERVICE\t\t30\t0\t\t\t\t\t\t\tX\t0\tDate/Compteur fixe\r\n";
+
+    [Fact]
+    public void ParseHandlesMultilineCells()
+    {
+        var r = MpImportService.Parse("En-tête\r\n" + Sample);
+        Assert.Equal(4, r.Count);
+        Assert.Equal(183, r[0].FrequenceJours);
+        Assert.Equal("AUSSERT", r[1].TechnicienInterne);
+        Assert.Equal("LIGNE 1\n ET COMMANDE SI BESOIN", r[2].Observations);
+    }
+
+    [Fact]
+    public void ImportDispatchesToTradesAndSkipsDuplicates()
+    {
+        var factory = new DbContextFactory(TempDb());
+        factory.EnsureDatabaseUpToDate("0.0.0");
+        using var db = factory.Create();
+        db.AddRange(new Trade { Nom = "CVC Moulins" }, new Trade { Nom = "CVC Yzeure" }, new Technician { Nom = "Aussert" });
+        db.SaveChanges();
+        var first = MpImportService.Import(db, MpImportService.Parse(Sample), new DateTime(2026, 1, 5));
+        Assert.Equal(3, first.Added);
+        Assert.Single(first.Unmatched);
+        var again = MpImportService.Import(db, MpImportService.Parse(Sample), new DateTime(2026, 1, 5));
+        Assert.Equal(0, again.Added);
+        Assert.Equal(3, again.Skipped);
+        var yzeure = db.Trades.Single(t => t.Nom == "CVC Yzeure");
+        Assert.Equal(4888, db.MaintenanceTasks.Single(t => t.TradeId == yzeure.Id).NumeroMp);
+        Assert.NotNull(db.MaintenanceTasks.Single(t => t.NumeroMp == 4844).TechnicianId);
+    }
+
+    [Fact]
+    public void FrequencyInDaysDrivesNextDate()
+    {
+        var factory = new DbContextFactory(TempDb());
+        factory.EnsureDatabaseUpToDate("0.0.0");
+        using var db = factory.Create();
+        db.MaintenanceTasks.Add(new MaintenanceTask { Titre = "Pompes", FrequenceJours = 61, Date = new DateTime(2026, 1, 1) });
+        db.SaveChanges();
+        var next = PlanningService.Complete(db, db.MaintenanceTasks.Single().Id, "t", DateTime.Now)!;
+        Assert.Equal(new DateTime(2026, 3, 3), next.Date);
+    }
+
     [Fact]
     public void TaskKeepsTradeAndRequiredTechnicians()
     {

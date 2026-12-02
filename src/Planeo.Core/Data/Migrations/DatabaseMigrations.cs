@@ -13,7 +13,15 @@ internal static class DatabaseMigrations
         (1, "Schéma initial (techniciens, interventions)", _ => { }),
         (2, "Corps de métier (Trades, TechnicianTrades)", CreateTradeTables),
         (3, "Interventions : corps de métier et techniciens requis", AddTaskTradeColumns),
+        (4, "Interventions : n° de MP, fréquence et tolérance en jours", AddTaskMpColumns),
     };
+
+    private static void AddTaskMpColumns(PlaneoDbContext db)
+    {
+        Add(db, "MaintenanceTasks", "NumeroMp", "INTEGER NULL", "integer NULL", "int NULL", "int NULL");
+        Add(db, "MaintenanceTasks", "FrequenceJours", "INTEGER NOT NULL DEFAULT 0", "integer NOT NULL DEFAULT 0", "int NOT NULL DEFAULT 0", "int NOT NULL DEFAULT 0");
+        Add(db, "MaintenanceTasks", "ToleranceJours", "INTEGER NOT NULL DEFAULT 0", "integer NOT NULL DEFAULT 0", "int NOT NULL DEFAULT 0", "int NOT NULL DEFAULT 0");
+    }
 
     private static void AddTaskTradeColumns(PlaneoDbContext db)
     {
@@ -72,6 +80,7 @@ internal static class DatabaseMigrations
     {
         (2, "Corps de métier (Trades, TechnicianTrades)", CreateTradeTables),
         (3, "Interventions : corps de métier et techniciens requis", AddTaskTradeColumns),
+        (4, "Interventions : n° de MP, fréquence et tolérance en jours", AddTaskMpColumns),
     };
 
     internal static IReadOnlyList<(int Version, string Description, Action<PlaneoDbContext> Apply)> ServerPlan(int fromVersion)

@@ -27,12 +27,14 @@ public static class PlanningService
         task.CompletedAt = now;
         task.CompletedBy = by;
         MaintenanceTask? next = null;
-        if (task.Recurrence is { } rec)
+        if (task.FrequenceJours > 0 || task.Recurrence is not null)
         {
             next = new MaintenanceTask
             {
                 Titre = task.Titre, Equipement = task.Equipement, Notes = task.Notes, TechnicianId = task.TechnicianId,
-                TradeId = task.TradeId, TechniciensRequis = task.TechniciensRequis, DureeMinutes = task.DureeMinutes, Recurrence = rec, Date = Next(rec, task.Date)
+                TradeId = task.TradeId, TechniciensRequis = task.TechniciensRequis, DureeMinutes = task.DureeMinutes, Recurrence = task.Recurrence,
+                NumeroMp = task.NumeroMp, FrequenceJours = task.FrequenceJours, ToleranceJours = task.ToleranceJours,
+                Date = task.FrequenceJours > 0 ? task.Date.Date.AddDays(task.FrequenceJours) : Next(task.Recurrence!.Value, task.Date)
             };
             db.MaintenanceTasks.Add(next);
         }

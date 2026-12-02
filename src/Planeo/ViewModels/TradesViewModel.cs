@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.EntityFrameworkCore;
 using Planeo.Core.Models;
+using Planeo.Core.Services;
 using Planeo.Services;
 
 namespace Planeo.ViewModels;
@@ -63,6 +64,34 @@ public partial class TradesViewModel : ObservableObject
         if (!Edit("Nouveau corps de métier", t)) return;
         App.Db.Trades.Add(t);
         App.Db.SaveChanges();
+        Reload();
+    }
+
+    /// <summary>Import des MP de l'ancienne GMAO (export tabulé) : chaque ligne va dans le corps de métier de sa colonne.</summary>
+    [RelayCommand]
+    private void ImportMp()
+    {
+        if (!App.GuardWritable()) return;
+        var dlg = new Microsoft.Win32.OpenFileDialog { Title = "Importer des MP", Filter = "Export texte (*.txt;*.tsv;*.csv)|*.txt;*.tsv;*.csv|Tous les fichiers|*.*" };
+        if (dlg.ShowDialog() != true) return;
+        string text;
+        try
+        {
+            var bytes = File.ReadAllBytes(dlg.FileName);
+            try { text = new System.Text.UTF8Encoding(false, true).GetString(bytes); }
+            catch (System.Text.DecoderFallbackException) { text = System.Text.Encoding.Latin1.GetString(bytes); }
+        }
+        catch (Exception ex) { App.Dialogs.ShowMessage("Import des MP", "Lecture impossible : " + ex.Message); return; }
+
+        var records = MpImportService.Parse(text);
+        if (records.Count == 0) { App.Dialogs.ShowMessage("Import des MP", "Aucune ligne de MP reconnue dans ce fichier."); return; }
+        if (!App.Dialogs.ShowConfirm("Importer les MP",
+                $"{records.Count} MP trouvées. Les MP déjà importées (même n°) sont ignorées. Sans date dans l'export, la date prévue est aujourd'hui : à replanifier ensuite.")) return;
+
+        var r = MpImportService.Import(App.Db, records, DateTime.Today);
+        var msg = $"{r.Added} MP importées, {r.Skipped} déjà présentes.";
+        if (r.Unmatched.Count > 0) msg += $"\n\n{r.Unmatched.Count} ignorées :\n" + string.Join("\n", r.Unmatched.Take(10));
+        App.Dialogs.ShowMessage("Import des MP", msg);
         Reload();
     }
 

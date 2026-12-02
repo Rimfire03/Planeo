@@ -5,7 +5,11 @@
         <StackPanel DockPanel.Dock="Top" Margin="0,0,0,12">
             <TextBlock Text="Corps de métier" Style="{StaticResource HeaderText}"/>
             <TextBlock Text="Spécialités (électricité, plomberie, CVC...) à associer aux techniciens : un technicien peut avoir un ou plusieurs corps de métier." Style="{StaticResource SectionText}" Margin="0,4,0,10" TextWrapping="Wrap"/>
-            <Button Content="+ Nouveau corps de métier" Style="{StaticResource PrimaryButton}" Command="{Binding AddCommand}" HorizontalAlignment="Left"/>
+            <StackPanel Orientation="Horizontal">
+                <Button Content="+ Nouveau corps de métier" Style="{StaticResource PrimaryButton}" Command="{Binding AddCommand}" Margin="0,0,8,0"/>
+                <Button Content="Importer des MP..." Style="{StaticResource SecondaryButton}" Command="{Binding ImportMpCommand}"
+                        ToolTip="Importer les maintenances préventives d'un export de l'ancienne GMAO (fichier texte à tabulations)"/>
+            </StackPanel>
         </StackPanel>
         <DataGrid ItemsSource="{Binding Rows}" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" HeadersVisibility="Column" RowHeight="36">
             <DataGrid.Columns>
