@@ -96,6 +96,7 @@ public class PlaneoDbContext : DbContext
         modelBuilder.Entity<Trade>().Property(t => t.Nom).HasMaxLength(200);
         modelBuilder.Entity<MaintenanceTask>().Property(t => t.TypeMp).HasMaxLength(100);
         modelBuilder.Entity<MaintenanceTask>().Property(t => t.Famille).HasMaxLength(100);
+        modelBuilder.Entity<MaintenanceTask>().Property(t => t.Mois).HasMaxLength(50);
         modelBuilder.Entity<TechnicianTrade>().HasKey(l => new { l.TechnicianId, l.TradeId });
         modelBuilder.Entity<TechnicianTrade>().HasOne<Technician>().WithMany().HasForeignKey(l => l.TechnicianId).OnDelete(DeleteBehavior.Cascade);
         modelBuilder.Entity<TechnicianTrade>().HasOne<Trade>().WithMany().HasForeignKey(l => l.TradeId).OnDelete(DeleteBehavior.Cascade);

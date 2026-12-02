@@ -112,7 +112,7 @@ public class TradesTests
             db.Database.ExecuteSqlRaw("ALTER TABLE \"MaintenanceTasks\" ADD COLUMN \"Mode\" TEXT NOT NULL DEFAULT ''");
             db.Database.ExecuteSqlRaw("ALTER TABLE \"MaintenanceTasks\" ADD COLUMN \"Prestataire\" TEXT NOT NULL DEFAULT ''");
             db.Database.ExecuteSqlRaw("ALTER TABLE \"MaintenanceTasks\" ADD COLUMN \"ToleranceJours\" INTEGER NOT NULL DEFAULT 0");
-            db.Database.ExecuteSqlRaw("INSERT INTO \"MaintenanceTasks\" (SiteId, Titre, Equipement, Notes, Date, DureeMinutes, Done, CompletedBy, TechniciensRequis, FrequenceJours, TypeMp, Famille, Mode, Prestataire, ToleranceJours) VALUES (1, 'T', '', 'Prestataire : EOH' || char(10) || 'Contrat n° 5' || char(10) || 'Technicien : X', '2026-01-01', 60, 0, '', 1, 30, 'Preventive', '', 'Mixte', 'EOH', 7)");
+            db.Database.ExecuteSqlRaw("INSERT INTO \"MaintenanceTasks\" (SiteId, Titre, Equipement, Notes, Date, DureeMinutes, Done, CompletedBy, TechniciensRequis, FrequenceJours, TypeMp, Famille, Mois, Mode, Prestataire, ToleranceJours) VALUES (1, 'T', '', 'Prestataire : EOH' || char(10) || 'Contrat n° 5' || char(10) || 'Technicien : X', '2026-01-01', 60, 0, '', 1, 30, 'Preventive', '', '', 'Mixte', 'EOH', 7)");
             db.Database.ExecuteSqlRaw("PRAGMA user_version = 5;");
         }
         Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();

@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Planeo.Core.Services;
 
 namespace Planeo.Core.Data.Migrations;
 
@@ -17,6 +18,7 @@ internal static class DatabaseMigrations
         (5, "MP : type, mode et prestataire", AddTaskMpTextColumns),
         (6, "MP : suppression des données mode, prestataire, technicien, tolérance", ClearRemovedMpData),
         (7, "MP : famille", AddTaskFamille),
+        (8, "MP : mois de réalisation, fréquences converties en mois", AddTaskMois),
     };
 
     /// <summary>Mode, prestataire, technicien et tolérance ne sont plus gérés : leurs valeurs sont effacées (les colonnes restent,
@@ -38,6 +40,13 @@ internal static class DatabaseMigrations
             var notes = string.Join("\n", kept).Trim();
             if (notes != t.Notes) t.Notes = notes;
         }
+        db.SaveChanges();
+    }
+
+    private static void AddTaskMois(PlaneoDbContext db)
+    {
+        Add(db, "MaintenanceTasks", "Mois", "TEXT NOT NULL DEFAULT ''", "varchar(50) NOT NULL DEFAULT ''", "varchar(50) NOT NULL DEFAULT ''", "nvarchar(50) NOT NULL DEFAULT ''");
+        foreach (var trade in db.Trades.IgnoreQueryFilters().Select(t => t.Id).ToList()) MpMonths.ConvertTrade(db, trade, DateTime.Today);
         db.SaveChanges();
     }
 
@@ -118,6 +127,7 @@ internal static class DatabaseMigrations
         (5, "MP : type, mode et prestataire", AddTaskMpTextColumns),
         (6, "MP : suppression des données mode, prestataire, technicien, tolérance", ClearRemovedMpData),
         (7, "MP : famille", AddTaskFamille),
+        (8, "MP : mois de réalisation, fréquences converties en mois", AddTaskMois),
     };
 
     internal static IReadOnlyList<(int Version, string Description, Action<PlaneoDbContext> Apply)> ServerPlan(int fromVersion)

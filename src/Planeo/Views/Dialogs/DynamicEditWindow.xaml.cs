@@ -116,7 +116,7 @@ public partial class DynamicEditWindow : Window
                     // WrapPanel : les boutons passent à la ligne si la fenêtre est trop étroite (sinon le dernier est coupé).
                     var presets = new WrapPanel { Margin = new Thickness(0, 0, 0, 8) };
                     presets.Children.Add(new TextBlock { Text = "Préréglages :", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 4) });
-                    foreach (var times in new[] { 2, 3, 4 })
+                    foreach (var times in new[] { 1, 2, 3, 4, 6 })
                     {
                         var preset = times;
                         var button = new Button { Content = $"{preset} x par an", Margin = new Thickness(0, 0, 6, 4), Padding = new Thickness(8, 3, 8, 3) };

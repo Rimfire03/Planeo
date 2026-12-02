@@ -14,6 +14,7 @@ public partial class MpListView : UserControl
     private void Famille_ContextMenuOpening(object sender, ContextMenuEventArgs e)
     {
         if (sender is not FrameworkElement cell || cell.DataContext is not MpRow row || DataContext is not MpListViewModel vm) return;
+        if (!vm.IsEditMode) { cell.ContextMenu = null; return; } // familles modifiables seulement en mode édition
 
         var menu = new ContextMenu();
         void Apply(string? famille)

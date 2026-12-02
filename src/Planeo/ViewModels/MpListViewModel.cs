@@ -14,25 +14,32 @@ public sealed record MpRow(MaintenanceTask Task)
     public string Titre => Task.Titre;
     public string Famille => Task.Famille;
     public string TypeMp => Task.TypeMp;
-    public string Frequence => Task.FrequenceJours > 0 ? $"{Task.FrequenceJours} j" : "";
+    /// <summary>Mois de réalisation (« Jan, Avr, Jul, Oct ») ou, à défaut, la fréquence en jours (« Hebdomadaire », « Annuelle »…).</summary>
+    public string Periodicite => Task.Mois.Length > 0 ? MpMonths.Display(Task.Mois) : MpMonths.FrequencyText(Task.FrequenceJours);
     public string Requis => Task.TechniciensRequis.ToString();
     public string Notes => Task.Notes;
 }
 
-/// <summary>Liste des maintenances préventives (MP) d'un corps de métier : consultation, ajustement (techniciens requis…),
-/// suppression. Les MP arrivent par l'import (page « Corps de métier »), il n'y a pas de saisie d'intervention.</summary>
+/// <summary>Liste des maintenances préventives (MP) d'un corps de métier. Consultation libre ; créer, modifier, supprimer et
+/// régler les familles se fait en « Mode édition » (bouton rouge/vert, comme dans Filtres). Pas de saisie d'intervention.</summary>
 public partial class MpListViewModel : ObservableObject
 {
     private readonly int _tradeId;
 
     public string Title { get; }
+    public ObservableCollection<MpRow> Rows { get; } = new();
 
     /// <summary>Familles existantes du corps de métier (celles de ses MP).</summary>
     public List<string> Familles { get; private set; } = new();
-    public ObservableCollection<MpRow> Rows { get; } = new();
 
     [ObservableProperty] private string _search = "";
     [ObservableProperty] private string _countText = "";
+    [ObservableProperty] private MpRow? _selectedRow;
+    [ObservableProperty] private bool _isEditMode;
+
+    public string EditModeButtonLabel => IsEditMode ? "Quitter le mode édition" : "Mode édition";
+    partial void OnIsEditModeChanged(bool value) => OnPropertyChanged(nameof(EditModeButtonLabel));
+    [RelayCommand] private void ToggleEditMode() => IsEditMode = !IsEditMode;
 
     public MpListViewModel(int tradeId)
     {
@@ -49,8 +56,8 @@ public partial class MpListViewModel : ObservableObject
             .OrderBy(t => t.NumeroMp).ThenBy(t => t.Titre).ToList();
         var q = Search.Trim();
         var shown = q.Length == 0 ? all : all.Where(t => t.Titre.Contains(q, StringComparison.OrdinalIgnoreCase)
-            || (t.NumeroMp?.ToString() ?? "").Contains(q)
-            || t.Famille.Contains(q, StringComparison.OrdinalIgnoreCase) || t.Notes.Contains(q, StringComparison.OrdinalIgnoreCase)).ToList();
+            || (t.NumeroMp?.ToString() ?? "").Contains(q) || t.Famille.Contains(q, StringComparison.OrdinalIgnoreCase)
+            || t.Notes.Contains(q, StringComparison.OrdinalIgnoreCase)).ToList();
         Familles = FamilleService.Names(App.Db, _tradeId);
         Rows.Clear();
         foreach (var t in shown) Rows.Add(new MpRow(t));
@@ -65,31 +72,61 @@ public partial class MpListViewModel : ObservableObject
         Load();
     }
 
-    [RelayCommand]
-    private void EditRow(MpRow row)
+    /// <summary>Saisie d'une MP (ajout et modification). Le sélecteur de mois reprend celui de Filtres : préréglages « N x par
+    /// an » et charge des mois (autres MP du corps de métier).</summary>
+    private bool Edit(string title, MaintenanceTask t)
     {
-        if (!App.GuardWritable()) return;
-        var t = App.Db.MaintenanceTasks.First(x => x.Id == row.Task.Id);
-        var titre = t.Titre; var notes = t.Notes; var requis = t.TechniciensRequis; var freq = t.FrequenceJours;
-        var ok = App.Dialogs.EditFields(t.NumeroMp is { } n ? $"MP n° {n}" : "Modifier la MP", new List<EditField>
+        var numero = t.NumeroMp; var titre = t.Titre; var type = t.TypeMp; var notes = t.Notes;
+        var requis = t.TechniciensRequis; var freq = t.FrequenceJours; var months = MpMonths.Parse(t.Mois);
+        var load = MpMonths.Load(App.Db.MaintenanceTasks.AsNoTracking().Where(x => x.TradeId == _tradeId && x.Id != t.Id).Select(x => x.Mois).ToList());
+        var ok = App.Dialogs.EditFields(title, new List<EditField>
         {
+            EditField.NullableInt("N° de MP", () => numero, x => numero = x),
             EditField.Text("Intitulé", () => titre, x => titre = x, required: true),
+            EditField.Text("Type", () => type, x => type = x),
+            EditField.MonthsField("Mois de réalisation", () => months, x => months = x, load),
+            EditField.IntField("Fréquence en jours (si pas en mois : hebdomadaire, pluriannuelle…)", () => freq, x => freq = x),
             EditField.IntField("Techniciens requis", () => requis, x => requis = x, required: true),
-            EditField.IntField("Fréquence (jours, 0 = aucune)", () => freq, x => freq = x),
             EditField.Multiline("Notes", () => notes, x => notes = x ?? "")
         });
-        if (!ok || string.IsNullOrWhiteSpace(titre)) { App.Db.Entry(t).Reload(); return; }
-        t.Titre = titre.Trim(); t.Notes = notes.Trim();
+        if (!ok || string.IsNullOrWhiteSpace(titre)) return false;
+        if (numero is { } n && App.Db.MaintenanceTasks.Any(x => x.NumeroMp == n && x.Id != t.Id))
+        {
+            App.Dialogs.ShowMessage("MP", $"Une MP n° {n} existe déjà.");
+            return false;
+        }
+        t.NumeroMp = numero; t.Titre = titre.Trim(); t.TypeMp = type.Trim(); t.Notes = notes.Trim();
         t.TechniciensRequis = Math.Max(1, requis);
-        t.FrequenceJours = Math.Max(0, freq);
+        t.Mois = MpMonths.Format(months);
+        t.FrequenceJours = t.Mois.Length > 0 ? 0 : Math.Max(0, freq); // les mois remplacent la fréquence en jours
+        return true;
+    }
+
+    [RelayCommand]
+    private void Add()
+    {
+        if (!IsEditMode || !App.GuardWritable()) return;
+        var t = new MaintenanceTask { TradeId = _tradeId, Date = DateTime.Today };
+        if (!Edit("Nouvelle MP", t)) return;
+        App.Db.MaintenanceTasks.Add(t);
         App.Db.SaveChanges();
         Load();
     }
 
     [RelayCommand]
-    private void Delete(MpRow row)
+    private void EditSelected()
     {
-        if (!App.GuardWritable()) return;
+        if (!IsEditMode || SelectedRow is not { } row || !App.GuardWritable()) return;
+        var t = App.Db.MaintenanceTasks.First(x => x.Id == row.Task.Id);
+        if (!Edit(t.NumeroMp is { } n ? $"MP n° {n}" : "Modifier la MP", t)) { App.Db.Entry(t).Reload(); return; }
+        App.Db.SaveChanges();
+        Load();
+    }
+
+    [RelayCommand]
+    private void DeleteSelected()
+    {
+        if (!IsEditMode || SelectedRow is not { } row || !App.GuardWritable()) return;
         if (!App.Dialogs.ShowConfirm("Supprimer la MP", $"Supprimer « {row.Titre} » ?")) return;
         App.Db.MaintenanceTasks.Remove(App.Db.MaintenanceTasks.First(x => x.Id == row.Task.Id));
         App.Db.SaveChanges();

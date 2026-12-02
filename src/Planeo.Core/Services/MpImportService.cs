@@ -61,6 +61,7 @@ public static class MpImportService
         var existing = db.MaintenanceTasks.Where(t => t.NumeroMp != null).ToList().GroupBy(t => t.NumeroMp!.Value).ToDictionary(g => g.Key, g => g.ToList());
         var known = existing.Keys.ToHashSet();
         int added = 0, skipped = 0;
+        var touched = new HashSet<int>();
         var unmatched = new List<string>();
 
         foreach (var r in records)
@@ -93,8 +94,12 @@ public static class MpImportService
                 FrequenceJours = r.FrequenceJours, Date = today.Date, Notes = Notes(r)
             });
             known.Add(r.Numero);
+            touched.Add(trade.Id);
             added++;
         }
+        db.SaveChanges();
+        // Fréquences en jours converties en mois de réalisation (même mécanique que Filtres, charge répartie).
+        foreach (var id in touched) MpMonths.ConvertTrade(db, id, today);
         db.SaveChanges();
         return new MpImportResult(added, skipped, unmatched);
     }

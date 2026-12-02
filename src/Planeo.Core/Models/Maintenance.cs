@@ -54,6 +54,9 @@ public class MaintenanceTask : ISiteScoped
     /// <summary>Type de MP (Preventive, Contrôle, Tâches récurrentes…).</summary>
     public string TypeMp { get; set; } = string.Empty;
 
+    /// <summary>Mois de réalisation imposés, format "/1/4/7/10/" (vide = non imposé), comme la périodicité des filtres.</summary>
+    public string Mois { get; set; } = string.Empty;
+
     /// <summary>Récurrence en jours (0 = aucune ; si &gt; 0, elle remplace <see cref="Recurrence"/> pour la reconduction).</summary>
     public int FrequenceJours { get; set; }
 
