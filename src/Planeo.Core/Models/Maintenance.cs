@@ -54,6 +54,15 @@ public class MaintenanceTask : ISiteScoped
     /// <summary>N° de la maintenance préventive dans l'ancienne GMAO (import), sert à ne pas importer deux fois la même.</summary>
     public int? NumeroMp { get; set; }
 
+    /// <summary>Type de MP (Preventive, Contrôle, Tâches récurrentes…).</summary>
+    public string TypeMp { get; set; } = string.Empty;
+
+    /// <summary>Interne, Externe ou Mixte.</summary>
+    public string Mode { get; set; } = string.Empty;
+
+    /// <summary>Prestataire extérieur (vide si interne).</summary>
+    public string Prestataire { get; set; } = string.Empty;
+
     /// <summary>Récurrence en jours (0 = aucune ; si &gt; 0, elle remplace <see cref="Recurrence"/> pour la reconduction).</summary>
     public int FrequenceJours { get; set; }
 

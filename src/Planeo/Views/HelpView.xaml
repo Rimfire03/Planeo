@@ -18,12 +18,11 @@
 
             <Border Style="{StaticResource CardBorder}" Margin="0,0,0,16">
                 <StackPanel>
-                    <TextBlock Text="Planning" FontWeight="SemiBold" Margin="0,0,0,6"/>
+                    <TextBlock Text="Maintenances par corps de métier" FontWeight="SemiBold" Margin="0,0,0,6"/>
                     <TextBlock Style="{StaticResource SectionText}" TextWrapping="Wrap">
-                        Le menu « Planning » affiche les interventions d'une semaine, pour tous les techniciens ou pour un seul.
-                        Ajoutez une intervention (équipement, date, durée, technicien, récurrence), modifiez-la ou supprimez-la.
-                        « Terminer » marque l'intervention faite ; si elle est récurrente (hebdomadaire à annuelle), la suivante
-                        est créée automatiquement, à la date prévue plus un pas de récurrence.
+                        Chaque corps de métier a sa liste de maintenances préventives (MP) dans le menu. Les MP se chargent par
+                        « Corps de métier › Importer des MP ». Dans la liste, « Modifier » règle le nombre de techniciens requis,
+                        le technicien, la fréquence et la tolérance en jours.
                     </TextBlock>
                 </StackPanel>
             </Border>

@@ -1,0 +1,45 @@
+<UserControl x:Class="Planeo.Views.MpListView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <DockPanel Margin="24">
+        <StackPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+            <TextBlock Text="{Binding Title}" Style="{StaticResource HeaderText}"/>
+            <TextBlock Text="Maintenances préventives (MP) de ce corps de métier. Elles se chargent depuis « Corps de métier › Importer des MP »." Style="{StaticResource SectionText}" Margin="0,4,0,10" TextWrapping="Wrap"/>
+            <StackPanel Orientation="Horizontal">
+                <TextBox Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}" Width="320" ToolTip="Rechercher (n° de MP, intitulé, prestataire, notes)" Margin="0,0,12,0"/>
+                <TextBlock Text="{Binding CountText}" Style="{StaticResource SectionText}" VerticalAlignment="Center"/>
+            </StackPanel>
+        </StackPanel>
+        <DataGrid ItemsSource="{Binding Rows}" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" HeadersVisibility="Column" RowHeight="36">
+            <DataGrid.Columns>
+                <DataGridTextColumn Header="N° MP" Binding="{Binding Numero}" Width="70"/>
+                <DataGridTemplateColumn Header="Intitulé" Width="*" MinWidth="260">
+                    <DataGridTemplateColumn.CellTemplate>
+                        <DataTemplate>
+                            <TextBlock Text="{Binding Titre}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" ToolTip="{Binding Notes}"/>
+                        </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+                <DataGridTextColumn Header="Type" Binding="{Binding TypeMp}" Width="120"/>
+                <DataGridTextColumn Header="Mode" Binding="{Binding Mode}" Width="70"/>
+                <DataGridTextColumn Header="Prestataire" Binding="{Binding Prestataire}" Width="100"/>
+                <DataGridTextColumn Header="Fréquence" Binding="{Binding Frequence}" Width="90"/>
+                <DataGridTextColumn Header="Tolérance" Binding="{Binding Tolerance}" Width="90"/>
+                <DataGridTextColumn Header="Tech. requis" Binding="{Binding Requis}" Width="90"/>
+                <DataGridTextColumn Header="Technicien" Binding="{Binding Technicien}" Width="110"/>
+                <DataGridTemplateColumn Width="190">
+                    <DataGridTemplateColumn.CellTemplate>
+                        <DataTemplate>
+                            <StackPanel Orientation="Horizontal">
+                                <Button Content="Modifier" Style="{StaticResource SecondaryButton}" Padding="8,3" Margin="0,0,6,0"
+                                        Command="{Binding DataContext.EditRowCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"/>
+                                <Button Content="Supprimer" Style="{StaticResource DangerButton}" Padding="8,3"
+                                        Command="{Binding DataContext.DeleteCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"/>
+                            </StackPanel>
+                        </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+            </DataGrid.Columns>
+        </DataGrid>
+    </DockPanel>
+</UserControl>

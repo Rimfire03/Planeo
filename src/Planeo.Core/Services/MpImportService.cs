@@ -59,13 +59,22 @@ public static class MpImportService
     {
         var trades = db.Trades.AsNoTracking().ToList();
         var technicians = db.Technicians.AsNoTracking().ToList();
-        var known = db.MaintenanceTasks.AsNoTracking().Where(t => t.NumeroMp != null).Select(t => t.NumeroMp!.Value).ToHashSet();
+        var existing = db.MaintenanceTasks.Where(t => t.NumeroMp != null).ToList().GroupBy(t => t.NumeroMp!.Value).ToDictionary(g => g.Key, g => g.ToList());
+        var known = existing.Keys.ToHashSet();
         int added = 0, skipped = 0;
         var unmatched = new List<string>();
 
         foreach (var r in records)
         {
-            if (known.Contains(r.Numero)) { skipped++; continue; }
+            if (known.Contains(r.Numero))
+            {
+                // MP importée avec une version plus ancienne : complète type, mode et prestataire sans rien écraser.
+                if (existing.TryGetValue(r.Numero, out var olds))
+                    foreach (var o in olds.Where(o => o.TypeMp.Length == 0 && o.Mode.Length == 0 && o.Prestataire.Length == 0))
+                        (o.TypeMp, o.Mode, o.Prestataire) = (r.Type, r.Mode, r.Prestataire);
+                skipped++;
+                continue;
+            }
             var aliased = DefaultAliases.TryGetValue(r.Corps, out var tradeName);
             tradeName ??= r.Corps;
             var trade = trades.FirstOrDefault(t => t.Nom.Equals(tradeName, StringComparison.OrdinalIgnoreCase));
@@ -83,6 +92,7 @@ public static class MpImportService
             db.MaintenanceTasks.Add(new MaintenanceTask
             {
                 NumeroMp = r.Numero, Titre = r.Titre.Length > 300 ? r.Titre[..300] : r.Titre, TradeId = trade.Id, TechnicianId = tech?.Id,
+                TypeMp = r.Type, Mode = r.Mode, Prestataire = r.Prestataire,
                 FrequenceJours = r.FrequenceJours, ToleranceJours = r.ToleranceJours, Date = today.Date, Notes = Notes(r, tech is null)
             });
             known.Add(r.Numero);
@@ -94,9 +104,8 @@ public static class MpImportService
 
     private static string Notes(MpRecord r, bool withTechnician)
     {
-        var lines = new List<string> { $"MP n° {r.Numero} · {r.Type}{(r.Mode.Length > 0 ? " · " + r.Mode : "")}" };
-        if (r.Prestataire.Length > 0 || r.PrestataireNumero.Length > 0)
-            lines.Add($"Prestataire : {r.Prestataire}{(r.PrestataireNumero.Length > 0 ? " (n° " + r.PrestataireNumero + ")" : "")}");
+        var lines = new List<string>();
+        if (r.PrestataireNumero.Length > 0) lines.Add("Prestataire n° " + r.PrestataireNumero);
         if (r.Contrat.Length > 0) lines.Add("Contrat n° " + r.Contrat);
         if (withTechnician && r.TechnicienInterne.Length > 0) lines.Add("Technicien : " + r.TechnicienInterne);
         if (r.TechnicienExterne.Length > 0) lines.Add("Technicien externe : " + r.TechnicienExterne);

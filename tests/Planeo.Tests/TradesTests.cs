@@ -91,6 +91,14 @@ public class TradesTests
         var r = MpImportService.Import(db, MpImportService.Parse(line), new DateTime(2026, 1, 5));
         Assert.Equal(1, r.Added);
         Assert.Equal(1092, db.MaintenanceTasks.Single().FrequenceJours);
+        Assert.Equal(("Preventive", "Mixte", "EOH"), (db.MaintenanceTasks.Single().TypeMp, db.MaintenanceTasks.Single().Mode, db.MaintenanceTasks.Single().Prestataire));
+        // MP importée par une version antérieure (sans type/mode/prestataire) : complétée au ré-import, sans doublon.
+        var old = db.MaintenanceTasks.Single();
+        (old.TypeMp, old.Mode, old.Prestataire) = ("", "", "");
+        db.SaveChanges();
+        var again = MpImportService.Import(db, MpImportService.Parse(line), new DateTime(2026, 1, 5));
+        Assert.Equal(0, again.Added);
+        Assert.Equal("EOH", db.MaintenanceTasks.Single().Prestataire);
         Assert.Equal("Plomberie Moulins", db.Trades.Single(t => t.Id == db.MaintenanceTasks.Single().TradeId).Nom);
     }
 

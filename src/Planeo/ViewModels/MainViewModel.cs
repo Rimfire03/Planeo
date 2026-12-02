@@ -12,7 +12,6 @@ public partial class MainViewModel : ObservableObject, IDisposable
 {
     public ObservableCollection<NavigationItem> NavigationItems { get; } = new();
 
-    public NavigationItem PlanningItem { get; }
     public NavigationItem TechniciansItem { get; }
     public NavigationItem TradesItem { get; }
     public NavigationItem HelpItem { get; } = new("Aide", "❓", () => new HelpViewModel());
@@ -48,14 +47,12 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
     public MainViewModel()
     {
-        PlanningItem = new NavigationItem("Planning", "📅", () => new PlanningViewModel());
         TechniciansItem = new NavigationItem("Techniciens", "👷", () => new TechniciansViewModel());
         TradesItem = new NavigationItem("Corps de métier", "🛠", () => new TradesViewModel(this));
         SettingsItem = new NavigationItem("Paramètres", "⚙", () => new SettingsViewModel(this));
         NotificationsItem = new NavigationItem("Notifications", "🔔", () => new TomLine.UI.Wpf.Controls.NotificationCenterView(CenterNotifications, _ => { },
             "Interventions en retard et interventions du jour."));
 
-        NavigationItems.Add(PlanningItem);
         NavigationItems.Add(TechniciansItem);
         NavigationItems.Add(TradesItem);
         RefreshTradeItems();
@@ -80,21 +77,21 @@ public partial class MainViewModel : ObservableObject, IDisposable
         App.ModuleVisibilityChanged += _onModulesChanged;
         LicenseManager.Changed += _onLicenseChanged;
 
-        SelectedItem = PlanningItem;
+        SelectedItem = _tradeItems.FirstOrDefault() ?? TechniciansItem;
     }
 
     private readonly List<NavigationItem> _tradeItems = new();
 
-    /// <summary>Une entrée de menu par corps de métier (sous « Planning »), relue après chaque création, renommage ou suppression.</summary>
+    /// <summary>Une entrée de menu par corps de métier (en tête du menu, ouvre la liste des MP), relue après chaque création, renommage ou suppression.</summary>
     public void RefreshTradeItems()
     {
         foreach (var i in _tradeItems) NavigationItems.Remove(i);
         _tradeItems.Clear();
-        var at = NavigationItems.IndexOf(PlanningItem) + 1;
+        var at = 0;
         foreach (var t in App.Db.Trades.AsNoTracking().OrderBy(t => t.Nom).ToList())
         {
             var id = t.Id;
-            var item = new NavigationItem(t.Nom, "🔧", () => new PlanningViewModel(id));
+            var item = new NavigationItem(t.Nom, "🔧", () => new MpListViewModel(id));
             _tradeItems.Add(item);
             NavigationItems.Insert(at++, item);
         }
