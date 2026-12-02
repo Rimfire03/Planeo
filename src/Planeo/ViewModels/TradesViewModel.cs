@@ -77,7 +77,7 @@ public partial class TradesViewModel : ObservableObject
         string text;
         try
         {
-            var bytes = File.ReadAllBytes(dlg.FileName);
+            var bytes = System.IO.File.ReadAllBytes(dlg.FileName);
             try { text = new System.Text.UTF8Encoding(false, true).GetString(bytes); }
             catch (System.Text.DecoderFallbackException) { text = System.Text.Encoding.Latin1.GetString(bytes); }
         }
