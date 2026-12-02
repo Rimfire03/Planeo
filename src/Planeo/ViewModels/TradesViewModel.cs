@@ -8,7 +8,7 @@ using Planeo.Services;
 
 namespace Planeo.ViewModels;
 
-public sealed record TradeRow(Trade Trade, int Technicians)
+public sealed record TradeRow(Trade Trade, int Technicians, int Mp)
 {
     public string Nom => Trade.Nom;
 }
@@ -37,8 +37,9 @@ public partial class TradesViewModel : ObservableObject
         Rows.Clear();
         var counts = App.Db.TechnicianTrades.AsNoTracking().GroupBy(l => l.TradeId).Select(g => new { Id = g.Key, N = g.Count() })
             .ToDictionary(x => x.Id, x => x.N);
+        var mp = App.Db.MaintenanceTasks.AsNoTracking().Where(m => m.TradeId != null).GroupBy(m => m.TradeId!.Value).Select(g => new { Id = g.Key, N = g.Count() }).ToDictionary(x => x.Id, x => x.N);
         foreach (var t in App.Db.Trades.AsNoTracking().OrderBy(t => t.Nom).ToList())
-            Rows.Add(new TradeRow(t, counts.GetValueOrDefault(t.Id)));
+            Rows.Add(new TradeRow(t, counts.GetValueOrDefault(t.Id), mp.GetValueOrDefault(t.Id)));
     }
 
     private static bool Edit(string title, Trade t)

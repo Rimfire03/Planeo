@@ -15,6 +15,7 @@
             <DataGrid.Columns>
                 <DataGridTextColumn Header="Corps de métier" Binding="{Binding Nom}" Width="*" MinWidth="200"/>
                 <DataGridTextColumn Header="Techniciens" Binding="{Binding Technicians}" Width="110"/>
+                <DataGridTextColumn Header="MP" Binding="{Binding Mp}" Width="70"/>
                 <DataGridTemplateColumn Width="200">
                     <DataGridTemplateColumn.CellTemplate>
                         <DataTemplate>
