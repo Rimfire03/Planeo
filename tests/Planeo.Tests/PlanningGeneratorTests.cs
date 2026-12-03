@@ -189,6 +189,34 @@ public class PlanningGeneratorTests
     }
 
     [Fact]
+    public void MissingInfoIsListedValidatedAndApplied()
+    {
+        using var db = NewDb();
+        var (trade, _) = Team(db, 2);
+        db.MaintenanceTasks.Add(new MaintenanceTask { Titre = "Complète", NumeroMp = 1, TradeId = trade.Id, Mois = "/3/", HeuresTheoriques = 2 });
+        db.MaintenanceTasks.Add(new MaintenanceTask { Titre = "Sans durée", NumeroMp = 2, TradeId = trade.Id, Mois = "/4/" });
+        db.MaintenanceTasks.Add(new MaintenanceTask { Titre = "Hebdo", NumeroMp = 3, TradeId = trade.Id, FrequenceJours = 7 });
+        var other = new Trade { Nom = "Sans équipe" };
+        db.Trades.Add(other);
+        db.SaveChanges();
+        db.MaintenanceTasks.Add(new MaintenanceTask { Titre = "Hors équipe", NumeroMp = 4, TradeId = other.Id });
+        db.SaveChanges();
+        var missing = MpCompleteness.Missing(db);
+        Assert.Equal(new int?[] { 2, 3 }, missing.Select(m => m.Numero).ToArray()); // le corps de métier sans technicien n'est pas demandé
+        Assert.False(missing[0].MissingMonths); Assert.True(missing[0].MissingHours);
+        Assert.True(missing[1].MissingMonths);
+        missing[1].Mois = "jan, juillet"; missing[1].Heures = "1,5";
+        missing[0].Heures = "abc";
+        Assert.Single(MpCompleteness.Validate(missing)); // la durée « abc » est refusée
+        missing[0].Heures = "";
+        Assert.Empty(MpCompleteness.Validate(missing));
+        Assert.Equal(1, MpCompleteness.Apply(db, missing)); // la ligne sans saisie ne change rien
+        var hebdo = db.MaintenanceTasks.Single(t => t.NumeroMp == 3);
+        Assert.Equal("/1/7/", hebdo.Mois); Assert.Equal(0, hebdo.FrequenceJours); Assert.Equal(1.5, hebdo.HeuresTheoriques);
+        Assert.Empty(MpCompleteness.Missing(db).Where(m => m.Numero == 3));
+    }
+
+    [Fact]
     public void SameTwoTechniciansAreNeverPairedTwiceOnTheSameMp()
     {
         using var db = NewDb();

@@ -24,6 +24,26 @@ public static class MpMonths
         return d.Count == 0 ? "" : "/" + string.Join("/", d) + "/";
     }
 
+    /// <summary>Lecture tolérante d'une saisie : numéros (« 1 4 7 10 », « 1,4,7 ») ou noms français, courts ou longs (« Jan, avr »,
+    /// « janvier juillet »). Null si un mot n'est pas un mois.</summary>
+    public static List<int>? ParseLoose(string? text)
+    {
+        var months = new List<int>();
+        foreach (var raw in (text ?? "").Split(new[] { ' ', ',', ';', '/', '-' }, StringSplitOptions.RemoveEmptyEntries))
+        {
+            var w = new string(raw.Trim().ToLowerInvariant().Normalize(System.Text.NormalizationForm.FormD)
+                .Where(c => System.Globalization.CharUnicodeInfo.GetUnicodeCategory(c) != System.Globalization.UnicodeCategory.NonSpacingMark).ToArray());
+            int m;
+            if (int.TryParse(w, out var n)) m = n;
+            else if (w.StartsWith("juil") || w.StartsWith("jul")) m = 7;
+            else if (w.StartsWith("juin") || w.StartsWith("jun")) m = 6;
+            else m = Array.FindIndex(new[] { "jan", "fev", "mar", "avr", "mai", "-", "-", "aou", "sep", "oct", "nov", "dec" }, p => w.StartsWith(p)) + 1;
+            if (m is < 1 or > 12) return null;
+            if (!months.Contains(m)) months.Add(m);
+        }
+        return months.OrderBy(x => x).ToList();
+    }
+
     public static string Display(string? text) => string.Join(", ", Parse(text).Select(m => ShortNames[m - 1]));
 
     /// <summary>Fréquence en jours → passages par an (1, 2, 3, 4, 6 ou 12), ou null si elle ne se ramène pas à des mois

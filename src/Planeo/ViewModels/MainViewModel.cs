@@ -137,6 +137,16 @@ public partial class MainViewModel : ObservableObject, IDisposable
             { EditField.IntField("Année du planning", () => year, x => year = x, required: true) })) return;
         if (year is < 2000 or > 2100) { App.Dialogs.ShowMessage("Planning de charge", "Année invalide."); return; }
 
+        // Informations manquantes (mois, durée) : fenêtre de saisie avant de générer.
+        var missing = MpCompleteness.Missing(App.Db);
+        if (missing.Count > 0)
+        {
+            var window = new Views.Dialogs.MissingInfoWindow(missing) { Owner = System.Windows.Application.Current.MainWindow };
+            window.ShowDialog();
+            if (window.Outcome == Views.Dialogs.MissingInfoOutcome.Cancel) return;
+            if (window.Outcome == Views.Dialogs.MissingInfoOutcome.Fill) MpCompleteness.Apply(App.Db, window.Rows);
+        }
+
         var results = PlanningGenerator.Generate(App.Db, year, DateTime.Today);
         var lines = results.Select(r => r.Technicians == 0
             ? $"{r.TradeName} : aucun technicien actif rattaché, ignoré."

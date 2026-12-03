@@ -1,0 +1,32 @@
+<Window x:Class="Planeo.Views.Dialogs.MissingInfoWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Informations manquantes" Height="640" Width="1000"
+        WindowStartupLocation="CenterOwner" ResizeMode="CanResize">
+    <Grid Margin="20">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+        <TextBlock Grid.Row="0" Text="Informations manquantes dans les MP" Style="{StaticResource HeaderText}"/>
+        <TextBlock Grid.Row="1" x:Name="Explanation" Style="{StaticResource SectionText}" TextWrapping="Wrap" Margin="0,6,0,10"/>
+        <DataGrid Grid.Row="2" x:Name="Grid" AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False"
+                  HeadersVisibility="Column" RowHeight="32" SelectionUnit="CellOrRowHeader">
+            <DataGrid.Columns>
+                <DataGridTextColumn Header="N° MP" Binding="{Binding Numero}" IsReadOnly="True" Width="70"/>
+                <DataGridTextColumn Header="Corps de métier" Binding="{Binding Corps}" IsReadOnly="True" Width="130"/>
+                <DataGridTextColumn Header="Intitulé" Binding="{Binding Titre}" IsReadOnly="True" Width="*" MinWidth="240"/>
+                <DataGridTextColumn Header="Mois de réalisation (ex. 1 4 7 10 ou Jan Avr)" Binding="{Binding Mois, UpdateSourceTrigger=LostFocus}" Width="250"/>
+                <DataGridTextColumn Header="Durée (heures)" Binding="{Binding Heures, UpdateSourceTrigger=LostFocus}" Width="120"/>
+            </DataGrid.Columns>
+        </DataGrid>
+        <StackPanel Grid.Row="3" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,14,0,0">
+            <Button Content="Annuler" Style="{StaticResource SecondaryButton}" Width="100" Margin="0,0,8,0" Click="OnCancel"/>
+            <Button Content="Générer sans compléter" Style="{StaticResource SecondaryButton}" Width="180" Margin="0,0,8,0" Click="OnSkip"
+                    ToolTip="Les MP sans mois ne sont pas planifiées ; une durée manquante compte pour la moyenne du corps de métier."/>
+            <Button Content="Enregistrer et générer" Style="{StaticResource PrimaryButton}" Width="190" IsDefault="True" Click="OnFill"/>
+        </StackPanel>
+    </Grid>
+</Window>

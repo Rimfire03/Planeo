@@ -23,6 +23,20 @@ public class MpMonthsTests
     [InlineData(0)]
     public void OtherFrequenciesStayInDays(int days) => Assert.Null(MpMonths.TimesFromDays(days));
 
+    [Theory]
+    [InlineData("1 4 7 10", "1,4,7,10")]
+    [InlineData("Jan, avr; JUILLET oct", "1,4,7,10")]
+    [InlineData("février, août, décembre", "2,8,12")]
+    [InlineData("juin juil", "6,7")]
+    public void LooseMonthsAreUnderstood(string text, string expected) =>
+        Assert.Equal(expected, string.Join(",", MpMonths.ParseLoose(text)!));
+
+    [Theory]
+    [InlineData("13")]
+    [InlineData("janv truc")]
+    [InlineData("0")]
+    public void NonMonthsAreRejected(string text) => Assert.Null(MpMonths.ParseLoose(text));
+
     [Fact]
     public void FormatParseDisplayRoundTrip()
     {
