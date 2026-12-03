@@ -39,7 +39,8 @@
                     <DataGridTemplateColumn.CellTemplate>
                         <DataTemplate>
                             <TextBlock Text="{Binding Famille}" VerticalAlignment="Center" Background="Transparent" Padding="4,0"
-                                       ToolTip="Mode édition : clic droit pour choisir ou créer une famille" ContextMenuOpening="Famille_ContextMenuOpening"/>
+                                       ToolTip="Mode édition : double-clic (ou clic droit) pour choisir ou créer une famille" ContextMenuOpening="Famille_ContextMenuOpening"
+                                       MouseLeftButtonDown="Famille_MouseDown"/>
                         </DataTemplate>
                     </DataGridTemplateColumn.CellTemplate>
                 </DataGridTemplateColumn>

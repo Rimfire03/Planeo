@@ -73,6 +73,15 @@ public partial class MpListViewModel : ObservableObject
         Load();
     }
 
+    /// <summary>« Nouvelle famille… » : saisie du nom puis affectation à la MP.</summary>
+    public void NewFamille(MpRow row)
+    {
+        var nom = "";
+        if (!App.Dialogs.EditFields("Nouvelle famille", new List<EditField> { EditField.Text("Nom de la famille", () => nom, x => nom = x, required: true) })
+            || string.IsNullOrWhiteSpace(nom)) return;
+        SetFamille(row, nom);
+    }
+
     /// <summary>Saisie d'une MP (ajout et modification). Le sélecteur de mois reprend celui de Filtres : préréglages « N x par
     /// an » et charge des mois (autres MP du corps de métier).</summary>
     private bool Edit(string title, MaintenanceTask t)
