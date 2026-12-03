@@ -72,7 +72,7 @@ public static class PlanningGenerator
                         baseline[i] = (idx + 1) % team.Count;
             }
 
-            var assign = new Balancer(occs, team.Count, avgHours, baseline, locked).Run();
+            var assign = new Balancer(occs, team.Count, avgHours, baseline, locked, PairHistory(db, ids, year, team)).Run();
 
             db.PlanningAssignments.RemoveRange(current);
             for (var i = 0; i < occs.Count; i++)
@@ -81,6 +81,20 @@ public static class PlanningGenerator
         }
         db.SaveChanges();
         return results;
+    }
+
+    /// <summary>Paires de techniciens déjà réunies sur une même MP les années précédentes (pour ne pas reformer le même binôme).</summary>
+    private static List<(int Task, int A, int B)> PairHistory(PlaneoDbContext db, List<int> taskIds, int year, List<int> team)
+    {
+        var pairs = new List<(int, int, int)>();
+        var past = db.PlanningAssignments.AsNoTracking().Where(a => a.Year < year && taskIds.Contains(a.TaskId)).ToList();
+        foreach (var g in past.GroupBy(a => (a.TaskId, a.Year, a.Month)))
+        {
+            var idx = g.Select(a => team.IndexOf(a.TechnicianId)).Where(i => i >= 0).Distinct().OrderBy(i => i).ToList();
+            for (var x = 0; x < idx.Count; x++)
+                for (var y = x + 1; y < idx.Count; y++) pairs.Add((g.Key.TaskId, idx[x], idx[y]));
+        }
+        return pairs;
     }
 
     internal sealed record Occ(int TaskId, int Month, int Slot, int Family, double Hours);
@@ -100,8 +114,11 @@ public static class PlanningGenerator
         private readonly double[] _cy, _hy;
         private readonly List<int>[] _groups;
         private readonly int[] _groupOf;
+        private readonly Dictionary<(int Task, int A, int B), int> _pairs = new();
+        private double _pairCost; // somme des C(n,2) : chaque répétition d'une même paire sur une même MP coûte
+        private const double PairWeight = 3;
 
-        public Balancer(List<Occ> occs, int technicians, double avgHours, int[] baseline, bool[] locked)
+        public Balancer(List<Occ> occs, int technicians, double avgHours, int[] baseline, bool[] locked, List<(int Task, int A, int B)> history)
         {
             _o = occs.ToArray(); _t = technicians; _avg = avgHours <= 0 ? 1 : avgHours; _baseline = baseline; _locked = locked;
             _assign = Enumerable.Repeat(-1, _o.Length).ToArray();
@@ -118,6 +135,7 @@ public static class PlanningGenerator
                 groups[g].Add(i); _groupOf[i] = g;
             }
             _groups = groups.ToArray();
+            foreach (var (task, a, b) in history) BumpPair(task, a, b, +1);
         }
 
         public int[] Run()
@@ -172,7 +190,17 @@ public static class PlanningGenerator
             var o = _o[i]; var h = o.Hours / _avg; var m = o.Month - 1;
             _count[t, m] += sign; _hours[t, m] += sign * h; _cy[t] += sign; _hy[t] += sign * h;
             if (o.Family > 0) _fam[o.Family, t] += sign;
+            foreach (var j in _groups[_groupOf[i]])
+                if (j != i && _assign[j] >= 0) BumpPair(o.TaskId, Math.Min(t, _assign[j]), Math.Max(t, _assign[j]), sign);
             _assign[i] = sign > 0 ? t : -1;
+        }
+
+        private void BumpPair(int task, int a, int b, int sign)
+        {
+            var key = (task, a, b);
+            _pairs.TryGetValue(key, out var n);
+            _pairCost += sign > 0 ? n : -(n - 1);
+            _pairs[key] = n + sign;
         }
 
         private static double Spread(double sum, double sumSq, int n) => sumSq - sum * sum / n;
@@ -196,7 +224,7 @@ public static class PlanningGenerator
                 for (var t = 0; t < _t; t++) { s += _fam[f, t]; s2 += _fam[f, t] * _fam[f, t]; }
                 c += 2 * Spread(s, s2, _t);
             }
-            return c;
+            return c + PairWeight * _pairCost;
         }
     }
 }

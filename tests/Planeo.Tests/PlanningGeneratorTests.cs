@@ -147,6 +147,23 @@ public class PlanningGeneratorTests
     }
 
     [Fact]
+    public void SameTwoTechniciansAreNeverPairedTwiceOnTheSameMp()
+    {
+        using var db = NewDb();
+        var (trade, techs) = Team(db, 5);
+        db.MaintenanceTasks.Add(new MaintenanceTask { Titre = "Duo", NumeroMp = 1, TradeId = trade.Id, Mois = "/1/4/7/10/", TechniciensRequis = 2 });
+        db.SaveChanges();
+        AddMps(db, trade, 6, "/2/5/8/11/");
+        var duo = db.MaintenanceTasks.First(t => t.Titre == "Duo").Id;
+        PlanningGenerator.Generate(db, 2026, new DateTime(2026, 1, 1));
+        PlanningGenerator.Generate(db, 2027, new DateTime(2026, 12, 1));
+        var pairs = db.PlanningAssignments.AsNoTracking().Where(a => a.TaskId == duo).ToList()
+            .GroupBy(a => (a.Year, a.Month)).Select(g => string.Join("-", g.Select(a => a.TechnicianId).OrderBy(i => i))).ToList();
+        Assert.Equal(8, pairs.Count);
+        Assert.Equal(8, pairs.Distinct().Count()); // 8 passages, 8 binômes différents (10 possibles avec 5 techniciens)
+    }
+
+    [Fact]
     public void ReportAndExcelExportCoverEveryTechnician()
     {
         using var db = NewDb();
