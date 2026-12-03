@@ -35,7 +35,7 @@
                         techniciens de chaque corps de métier, en nombre et en heures, chaque mois. Régénérer la même année garde les
                         affectations (technicien remplacé : ses MP passent au nouveau ; technicien ajouté : il se met au niveau des autres ;
                         mois commencés ou passés figés). Générer l'année suivante fait tourner les techniciens. Le résultat est dans l'onglet
-                        « Planning de charge » de chaque corps de métier, avec un export Excel.
+                        « Planning de charge » de chaque corps de métier, avec un export Excel. Une MP peut être réglée en « planification manuelle » (en mode édition) : à la génération, une fenêtre demande alors le technicien de chaque passage, obligatoirement.
                     </TextBlock>
                 </StackPanel>
             </Border>

@@ -36,7 +36,7 @@ public static class MpCompleteness
             {
                 var months = MpMonths.Parse(t.Mois);
                 var noMonths = months.Count == 0;
-                var noHours = t.HeuresTheoriques is not > 0;
+                var noHours = !t.PlanificationManuelle && t.HeuresTheoriques is not > 0; // une MP manuelle n'a pas besoin de durée pour l'équilibrage
                 if (!noMonths && !noHours) continue;
                 result.Add(new MissingMp
                 {

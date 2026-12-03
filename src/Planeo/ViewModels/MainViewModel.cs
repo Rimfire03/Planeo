@@ -147,7 +147,17 @@ public partial class MainViewModel : ObservableObject, IDisposable
             if (window.Outcome == Views.Dialogs.MissingInfoOutcome.Fill) MpCompleteness.Apply(App.Db, window.Rows);
         }
 
-        var results = PlanningGenerator.Generate(App.Db, year, DateTime.Today);
+        // MP hors planification automatique : technicien de chaque passage saisi à la main (obligatoire).
+        Dictionary<(int Task, int Month, int Slot), int>? manual = null;
+        var manualSlots = PlanningGenerator.ManualSlots(App.Db, year);
+        if (manualSlots.Count > 0)
+        {
+            var manualWindow = new Views.Dialogs.ManualPlanningWindow(manualSlots) { Owner = System.Windows.Application.Current.MainWindow };
+            if (manualWindow.ShowDialog() != true) return;
+            manual = manualWindow.Result;
+        }
+
+        var results = PlanningGenerator.Generate(App.Db, year, DateTime.Today, manual);
         var lines = results.Select(r => r.Technicians == 0
             ? $"{r.TradeName} : aucun technicien actif rattaché, ignoré."
             : $"{r.TradeName} : {r.Occurrences} affectations pour {r.Technicians} technicien(s)" + (r.MpIgnored > 0 ? $" ({r.MpIgnored} MP sans mois ignorées)." : "."));

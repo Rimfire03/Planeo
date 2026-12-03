@@ -15,7 +15,55 @@ public sealed record PlanTradeResult(int TradeId, string TradeName, int Technici
 /// Rotation : une nouvelle année part de l'année précédente décalée d'un technicien, donc personne n'a la même MP le même mois.</summary>
 public static class PlanningGenerator
 {
-    public static List<PlanTradeResult> Generate(PlaneoDbContext db, int year, DateTime today)
+    /// <summary>Un passage d'une MP à planification manuelle (hors planification automatique) : son technicien est saisi à la main
+    /// à la génération. <see cref="TechnicianId"/> reprend l'affectation existante de l'année.</summary>
+    public sealed class ManualSlot
+    {
+        public int TaskId { get; init; }
+        public string Corps { get; init; } = "";
+        public int? Numero { get; init; }
+        public string Titre { get; init; } = "";
+        public int Month { get; init; }
+        public int Slot { get; init; }
+        public int Slots { get; init; }
+        public List<(int Id, string Name)> Team { get; init; } = new();
+        public int? TechnicianId { get; set; }
+    }
+
+    /// <summary>Les passages à saisir à la main : chaque mois de chaque MP à planification manuelle (un par technicien requis), pour
+    /// les corps de métier qui ont une équipe.</summary>
+    public static List<ManualSlot> ManualSlots(PlaneoDbContext db, int year)
+    {
+        var result = new List<ManualSlot>();
+        foreach (var trade in db.Trades.AsNoTracking().OrderBy(t => t.Nom).ToList())
+        {
+            var tasks = db.MaintenanceTasks.AsNoTracking().Where(t => t.TradeId == trade.Id && t.PlanificationManuelle).OrderBy(t => t.NumeroMp).ThenBy(t => t.Id).ToList();
+            if (tasks.Count == 0) continue;
+            var linked = db.TechnicianTrades.AsNoTracking().Where(l => l.TradeId == trade.Id).Select(l => l.TechnicianId).ToList();
+            var team = db.Technicians.AsNoTracking().Where(t => !t.Inactif && linked.Contains(t.Id)).OrderBy(t => t.Ordre).ThenBy(t => t.Nom).ThenBy(t => t.Id)
+                .Select(t => new { t.Id, t.Nom }).ToList().Select(t => (t.Id, t.Nom)).ToList();
+            if (team.Count == 0) continue;
+            var ids = tasks.Select(t => t.Id).ToList();
+            var current = db.PlanningAssignments.AsNoTracking().Where(a => a.Year == year && ids.Contains(a.TaskId)).ToList()
+                .GroupBy(a => (a.TaskId, a.Month, a.Slot)).ToDictionary(g => g.Key, g => g.First().TechnicianId);
+            foreach (var t in tasks)
+            {
+                var slots = Math.Min(Math.Max(1, t.TechniciensRequis), team.Count);
+                foreach (var m in MpMonths.Parse(t.Mois))
+                    for (var s = 0; s < slots; s++)
+                        result.Add(new ManualSlot
+                        {
+                            TaskId = t.Id, Corps = trade.Nom, Numero = t.NumeroMp, Titre = t.Titre, Month = m, Slot = s, Slots = slots, Team = team,
+                            TechnicianId = current.TryGetValue((t.Id, m, s), out var tech) && team.Any(x => x.Id == tech) ? tech : null
+                        });
+            }
+        }
+        return result;
+    }
+
+    /// <param name="manual">Technicien de chaque passage des MP à planification manuelle (clé : MP, mois, rang), saisi par l'utilisateur ;
+    /// sinon l'affectation existante de l'année. Ces passages sont figés : l'équilibrage ne les déplace pas mais en tient compte.</param>
+    public static List<PlanTradeResult> Generate(PlaneoDbContext db, int year, DateTime today, Dictionary<(int Task, int Month, int Slot), int>? manual = null)
     {
         var results = new List<PlanTradeResult>();
         var allTaskIds = db.MaintenanceTasks.AsNoTracking().Select(t => t.Id).ToHashSet();
@@ -52,18 +100,30 @@ public static class PlanningGenerator
             var avgHours = known.Count > 0 ? known.Average() : 1.0; // durée manquante = moyenne du corps de métier
             var families = eligible.Select(t => t.Famille).Where(f => f.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
 
+            var ids = tasks.Select(t => t.Id).ToList();
+            var current = db.PlanningAssignments.Where(a => a.Year == year && ids.Contains(a.TaskId)).ToList();
+            var currentByKey = current.GroupBy(a => (a.TaskId, a.Month, a.Slot)).ToDictionary(g => g.Key, g => g.First().TechnicianId);
+
             var occs = new List<Occ>();
+            var fixedIdx = new Dictionary<int, int>(); // passages à planification manuelle : technicien imposé, figé
             foreach (var t in eligible)
             {
                 var slots = Math.Min(Math.Max(1, t.TechniciensRequis), team.Count);
                 var fam = t.Famille.Length == 0 ? 0 : families.FindIndex(f => f.Equals(t.Famille, StringComparison.OrdinalIgnoreCase)) + 1;
                 foreach (var m in MpMonths.Parse(t.Mois))
                     for (var s = 0; s < slots; s++)
+                    {
+                        if (t.PlanificationManuelle)
+                        {
+                            // technicien saisi ; à défaut l'affectation existante ; sinon le passage n'est pas planifié
+                            var tech = manual != null && manual.TryGetValue((t.Id, m, s), out var chosen) ? chosen
+                                : currentByKey.TryGetValue((t.Id, m, s), out var existing) ? existing : -1;
+                            if (team.IndexOf(tech) is var fi and >= 0) fixedIdx[occs.Count] = fi; else continue;
+                        }
                         occs.Add(new Occ(t.Id, m, s, fam, t.HeuresTheoriques is > 0 ? t.HeuresTheoriques!.Value : avgHours));
+                    }
             }
 
-            var ids = tasks.Select(t => t.Id).ToList();
-            var current = db.PlanningAssignments.Where(a => a.Year == year && ids.Contains(a.TaskId)).ToList();
             var baseline = Enumerable.Repeat(-1, occs.Count).ToArray();
             var locked = new bool[occs.Count];
 
@@ -88,6 +148,8 @@ public static class PlanningGenerator
                     if (previous.TryGetValue((occs[i].TaskId, occs[i].Month, occs[i].Slot), out var tech) && team.IndexOf(tech) is var idx and >= 0)
                         baseline[i] = (idx + 1) % team.Count;
             }
+
+            foreach (var (i, idx) in fixedIdx) { baseline[i] = idx; locked[i] = true; }
 
             // Charge déjà portée par ces techniciens dans les autres corps de métier cette année (nombre et heures par mois).
             var baseCount = new double[team.Count, 12];

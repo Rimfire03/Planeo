@@ -289,6 +289,35 @@ public class PlanningGeneratorTests
     }
 
     [Fact]
+    public void ManualMpKeepsTheTechnicianEnteredByHandAndAutoMpsBalanceAroundIt()
+    {
+        using var db = NewDb();
+        var (trade, techs) = Team(db, 3);
+        db.MaintenanceTasks.Add(new MaintenanceTask { Titre = "Horaires", NumeroMp = 1, TradeId = trade.Id, Mois = "/1/2/3/4/5/6/", PlanificationManuelle = true });
+        db.SaveChanges();
+        AddMps(db, trade, 6, "/1/2/3/4/5/6/");
+        var manualId = db.MaintenanceTasks.First(t => t.PlanificationManuelle).Id;
+
+        var slots = PlanningGenerator.ManualSlots(db, 2026);
+        Assert.Equal(6, slots.Count);
+        Assert.All(slots, s => Assert.Null(s.TechnicianId));
+
+        var manual = slots.ToDictionary(s => (s.TaskId, s.Month, s.Slot), _ => techs[0].Id); // tout confié au premier technicien
+        PlanningGenerator.Generate(db, 2026, new DateTime(2026, 1, 1), manual);
+        var rows = db.PlanningAssignments.AsNoTracking().ToList();
+        Assert.All(rows.Where(r => r.TaskId == manualId), r => Assert.Equal(techs[0].Id, r.TechnicianId));
+        // les MP automatiques compensent : chaque technicien finit avec 12 passages à 2 près
+        var totals = techs.Select(t => rows.Count(r => r.TechnicianId == t.Id)).ToList();
+        Assert.True(totals.Max() - totals.Min() <= 2, string.Join(",", totals));
+        Assert.True(rows.Count(r => r.TaskId != manualId && r.TechnicianId == techs[0].Id) < rows.Count(r => r.TaskId != manualId && r.TechnicianId == techs[1].Id));
+
+        // la régénération sans nouvelle saisie garde les passages manuels ; le formulaire les pré-remplit
+        PlanningGenerator.Generate(db, 2026, new DateTime(2026, 1, 1));
+        Assert.All(db.PlanningAssignments.AsNoTracking().Where(r => r.TaskId == manualId), r => Assert.Equal(techs[0].Id, r.TechnicianId));
+        Assert.All(PlanningGenerator.ManualSlots(db, 2026), s => Assert.Equal(techs[0].Id, s.TechnicianId));
+    }
+
+    [Fact]
     public void SameTwoTechniciansAreNeverPairedTwiceOnTheSameMp()
     {
         using var db = NewDb();

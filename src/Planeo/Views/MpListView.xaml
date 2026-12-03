@@ -48,6 +48,7 @@
                 </DataGridTemplateColumn>
                 <DataGridTextColumn Header="Type" Binding="{Binding TypeMp}" Width="120"/>
                 <DataGridTextColumn Header="Périodicité" Binding="{Binding Periodicite}" Width="190"/>
+                <DataGridTextColumn Header="Planification" Binding="{Binding Planif}" Width="100"/>
                 <DataGridTextColumn Header="Durée théorique" Binding="{Binding Heures}" Width="110"/>
                 <DataGridTextColumn Header="Tech. requis" Binding="{Binding Requis}" Width="90"/>
             </DataGrid.Columns>

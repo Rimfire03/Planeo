@@ -67,6 +67,10 @@ public class MaintenanceTask : ISiteScoped
     /// une MP du corps de métier la porte, donc elle disparaît d'elle-même avec sa dernière MP.</summary>
     public string Famille { get; set; } = string.Empty;
 
+    /// <summary>MP hors planification automatique (liée aux horaires de travail des techniciens, équilibrage impossible) : à la
+    /// génération, le technicien de chaque passage est saisi à la main (voir PlanningGenerator.ManualSlots).</summary>
+    public bool PlanificationManuelle { get; set; }
+
     /// <summary>Durée théorique de réalisation, en heures (null = non renseignée).</summary>
     public double? HeuresTheoriques { get; set; }
 
