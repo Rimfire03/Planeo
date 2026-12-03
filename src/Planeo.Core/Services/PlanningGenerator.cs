@@ -100,8 +100,23 @@ public static class PlanningGenerator
                 baseHours[ti, a.Month - 1] += hoursOf.GetValueOrDefault(a.TaskId, avgHours) / avgHours;
             }
 
+            // Corps de métier lié : ses familles sont les mêmes, l'équilibre des familles est global (ce que ces techniciens font déjà
+            // dans les MP de même famille de l'autre corps de métier compte dans leur part).
+            var baseFam = new double[families.Count + 1, team.Count];
+            if (trade.LinkedTradeId is { } linkedTrade)
+            {
+                var linkedTasks = db.MaintenanceTasks.AsNoTracking().Where(t => t.TradeId == linkedTrade && t.Famille != "").ToDictionary(t => t.Id, t => t.Famille);
+                foreach (var a in db.PlanningAssignments.AsNoTracking().Where(a => a.Year == year).ToList())
+                {
+                    if (!linkedTasks.TryGetValue(a.TaskId, out var famName)) continue;
+                    var fi = families.FindIndex(f => f.Equals(famName, StringComparison.OrdinalIgnoreCase)) + 1;
+                    var ti = team.IndexOf(a.TechnicianId);
+                    if (fi > 0 && ti >= 0) baseFam[fi, ti]++;
+                }
+            }
+
             var past = db.PlanningAssignments.AsNoTracking().Where(a => a.Year < year && ids.Contains(a.TaskId)).ToList();
-            var assign = new Balancer(occs, team.Count, avgHours, baseline, locked, PairHistory(past, team), TaskHistory(past, team), baseCount, baseHours).Run();
+            var assign = new Balancer(occs, team.Count, avgHours, baseline, locked, PairHistory(past, team), TaskHistory(past, team), baseCount, baseHours, baseFam).Run();
 
             db.PlanningAssignments.RemoveRange(current);
             for (var i = 0; i < occs.Count; i++)
@@ -159,7 +174,7 @@ public static class PlanningGenerator
         private double _taskCost;
 
         public Balancer(List<Occ> occs, int technicians, double avgHours, int[] baseline, bool[] locked,
-            List<(int Task, int A, int B)> history, List<(int Task, int Tech)> taskHistory, double[,] baseCount, double[,] baseHours)
+            List<(int Task, int A, int B)> history, List<(int Task, int Tech)> taskHistory, double[,] baseCount, double[,] baseHours, double[,] baseFam)
         {
             _o = occs.ToArray(); _t = technicians; _avg = avgHours <= 0 ? 1 : avgHours; _baseline = baseline; _locked = locked;
             _assign = Enumerable.Repeat(-1, _o.Length).ToArray();
@@ -172,6 +187,8 @@ public static class PlanningGenerator
                     _count[t, m] = baseCount[t, m]; _hours[t, m] = baseHours[t, m];
                     _cy[t] += baseCount[t, m]; _hy[t] += baseHours[t, m];
                 }
+            for (var f = 1; f <= _families && f < baseFam.GetLength(0); f++)
+                for (var t = 0; t < _t; t++) _fam[f, t] = baseFam[f, t];
             var keys = new Dictionary<(int, int), int>();
             _groupOf = new int[_o.Length];
             var groups = new List<List<int>>();

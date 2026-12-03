@@ -247,6 +247,48 @@ public class PlanningGeneratorTests
     }
 
     [Fact]
+    public void LinkedTradesShareFamiliesAndBalanceThemGlobally()
+    {
+        using var db = NewDb();
+        var a = new Trade { Nom = "A" }; var b = new Trade { Nom = "B" }; var c = new Trade { Nom = "C" };
+        db.Trades.AddRange(a, b, c);
+        var s = new Technician { Nom = "S", Ordre = 1 }; var x = new Technician { Nom = "X", Ordre = 2 }; var y = new Technician { Nom = "Y", Ordre = 3 };
+        db.Technicians.AddRange(s, x, y);
+        db.SaveChanges();
+        db.TechnicianTrades.AddRange(new TechnicianTrade { TechnicianId = s.Id, TradeId = a.Id }, new TechnicianTrade { TechnicianId = x.Id, TradeId = a.Id },
+            new TechnicianTrade { TechnicianId = s.Id, TradeId = b.Id }, new TechnicianTrade { TechnicianId = y.Id, TradeId = b.Id });
+        db.SaveChanges();
+
+        Assert.False(FamilleService.Link(db, a.Id, a.Id));
+        Assert.True(FamilleService.Link(db, a.Id, b.Id));
+        Assert.False(FamilleService.Link(db, a.Id, c.Id)); // A est déjà liée
+        Assert.Equal(b.Id, db.Trades.Single(t => t.Id == a.Id).LinkedTradeId);
+        Assert.Equal(a.Id, db.Trades.Single(t => t.Id == b.Id).LinkedTradeId);
+
+        // familles partagées : une famille créée dans A est proposée dans B (et pas dans C)
+        AddMps(db, a, 6, "/2/4/6/8/10/12/", famille: "Chaudières");
+        Assert.Equal(new[] { "Chaudières" }, FamilleService.Names(db, b.Id));
+        Assert.Empty(FamilleService.Names(db, c.Id));
+        var bTask = new MaintenanceTask { Titre = "B1", NumeroMp = 900, TradeId = b.Id, Mois = "/1/" };
+        db.MaintenanceTasks.Add(bTask);
+        db.SaveChanges();
+        Assert.Equal("Chaudières", FamilleService.Set(db, bTask.Id, "chaudières")); // même famille, orthographe reprise
+        db.MaintenanceTasks.Remove(bTask);
+        db.SaveChanges();
+
+        AddMps(db, b, 6, "/1/3/5/7/9/11/", famille: "Chaudières");
+        PlanningGenerator.Generate(db, 2026, new DateTime(2026, 1, 1));
+        var fam = db.MaintenanceTasks.Where(t => t.Famille == "Chaudières").Select(t => t.Id).ToList();
+        var counts = new[] { s, x, y }.Select(t => db.PlanningAssignments.Count(r => fam.Contains(r.TaskId) && r.TechnicianId == t.Id)).ToList();
+        Assert.Equal(72, counts.Sum());
+        Assert.True(counts.Max() - counts.Min() <= 3, string.Join(",", counts)); // ~24 par technicien : le partagé ne cumule pas deux parts
+
+        FamilleService.Unlink(db, b.Id);
+        Assert.Null(db.Trades.Single(t => t.Id == a.Id).LinkedTradeId);
+        Assert.Null(db.Trades.Single(t => t.Id == b.Id).LinkedTradeId);
+    }
+
+    [Fact]
     public void SameTwoTechniciansAreNeverPairedTwiceOnTheSameMp()
     {
         using var db = NewDb();

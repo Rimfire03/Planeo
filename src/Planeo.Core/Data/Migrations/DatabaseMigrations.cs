@@ -21,6 +21,7 @@ internal static class DatabaseMigrations
         (8, "MP : mois de réalisation, fréquences converties en mois", AddTaskMois),
         (9, "MP : durée théorique en heures", AddTaskHeures),
         (10, "Planning de charge (PlanningAssignments)", CreatePlanningTable),
+        (11, "Corps de métier liés", AddTradeLink),
     };
 
     /// <summary>Mode, prestataire, technicien et tolérance ne sont plus gérés : leurs valeurs sont effacées (les colonnes restent,
@@ -44,6 +45,9 @@ internal static class DatabaseMigrations
         }
         db.SaveChanges();
     }
+
+    private static void AddTradeLink(PlaneoDbContext db) =>
+        Add(db, "Trades", "LinkedTradeId", "INTEGER NULL", "integer NULL", "int NULL", "int NULL");
 
     private static void CreatePlanningTable(PlaneoDbContext db)
     {
@@ -147,6 +151,7 @@ internal static class DatabaseMigrations
         (8, "MP : mois de réalisation, fréquences converties en mois", AddTaskMois),
         (9, "MP : durée théorique en heures", AddTaskHeures),
         (10, "Planning de charge (PlanningAssignments)", CreatePlanningTable),
+        (11, "Corps de métier liés", AddTradeLink),
     };
 
     internal static IReadOnlyList<(int Version, string Description, Action<PlaneoDbContext> Apply)> ServerPlan(int fromVersion)

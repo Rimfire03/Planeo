@@ -24,6 +24,9 @@ public class Trade : ISiteScoped
     public int Id { get; set; }
     public int SiteId { get; set; }
     public string Nom { get; set; } = string.Empty;
+
+    /// <summary>Corps de métier lié (par paires, dans les deux sens) : leurs familles sont partagées et leur équilibrage est global.</summary>
+    public int? LinkedTradeId { get; set; }
 }
 
 /// <summary>Lien technicien ↔ corps de métier (relation plusieurs-à-plusieurs).</summary>

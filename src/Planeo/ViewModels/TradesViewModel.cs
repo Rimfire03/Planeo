@@ -8,9 +8,10 @@ using Planeo.Services;
 
 namespace Planeo.ViewModels;
 
-public sealed record TradeRow(Trade Trade, int Technicians, int Mp)
+public sealed record TradeRow(Trade Trade, int Technicians, int Mp, string Linked)
 {
     public string Nom => Trade.Nom;
+    public string LinkLabel => Trade.LinkedTradeId is null ? "Lier…" : "Délier";
 }
 
 /// <summary>Page « Corps de métier » : création, renommage et suppression.</summary>
@@ -37,9 +38,10 @@ public partial class TradesViewModel : ObservableObject
         Rows.Clear();
         var counts = App.Db.TechnicianTrades.AsNoTracking().GroupBy(l => l.TradeId).Select(g => new { Id = g.Key, N = g.Count() })
             .ToDictionary(x => x.Id, x => x.N);
+        var allNames = App.Db.Trades.AsNoTracking().ToDictionary(x => x.Id, x => x.Nom);
         var mp = App.Db.MaintenanceTasks.AsNoTracking().Where(m => m.TradeId != null).GroupBy(m => m.TradeId!.Value).Select(g => new { Id = g.Key, N = g.Count() }).ToDictionary(x => x.Id, x => x.N);
         foreach (var t in App.Db.Trades.AsNoTracking().OrderBy(t => t.Nom).ToList())
-            Rows.Add(new TradeRow(t, counts.GetValueOrDefault(t.Id), mp.GetValueOrDefault(t.Id)));
+            Rows.Add(new TradeRow(t, counts.GetValueOrDefault(t.Id), mp.GetValueOrDefault(t.Id), t.LinkedTradeId is { } l ? allNames.GetValueOrDefault(l, "") : ""));
     }
 
     private static bool Edit(string title, Trade t)
@@ -96,6 +98,26 @@ public partial class TradesViewModel : ObservableObject
         Reload();
     }
 
+    /// <summary>Lie le corps de métier à un autre (familles partagées, équilibrage des familles global) ou retire le lien.</summary>
+    [RelayCommand]
+    private void LinkRow(TradeRow row)
+    {
+        if (!App.GuardWritable()) return;
+        if (row.Trade.LinkedTradeId is not null)
+        {
+            if (!App.Dialogs.ShowConfirm("Délier", $"Délier « {row.Nom} » de « {row.Linked} » ? Les familles restent sur les MP mais ne sont plus partagées.")) return;
+            FamilleService.Unlink(App.Db, row.Trade.Id);
+            Load();
+            return;
+        }
+        var others = App.Db.Trades.AsNoTracking().Where(x => x.Id != row.Trade.Id && x.LinkedTradeId == null).OrderBy(x => x.Nom).ToList();
+        if (others.Count == 0) { App.Dialogs.ShowMessage("Lier", "Aucun autre corps de métier libre à lier (un corps de métier ne se lie qu'à un seul autre)."); return; }
+        var pick = 0;
+        if (!App.Dialogs.EditFields($"Lier « {row.Nom} » à…", new List<EditField> { EditField.ComboField("Corps de métier", others.Select(x => x.Nom).ToList(), () => pick, x => pick = x) })) return;
+        FamilleService.Link(App.Db, row.Trade.Id, others[Math.Clamp(pick, 0, others.Count - 1)].Id);
+        Load();
+    }
+
     [RelayCommand]
     private void EditRow(TradeRow row)
     {
@@ -113,6 +135,7 @@ public partial class TradesViewModel : ObservableObject
         if (!App.Dialogs.ShowConfirm("Supprimer le corps de métier",
                 $"Supprimer « {row.Nom} » ? Il sera retiré des {row.Technicians} technicien(s) concerné(s) ; ses interventions sont conservées, sans corps de métier.")) return;
         App.Db.MaintenanceTasks.Where(x => x.TradeId == row.Trade.Id).ExecuteUpdate(s => s.SetProperty(x => x.TradeId, (int?)null));
+        if (row.Trade.LinkedTradeId is not null) FamilleService.Unlink(App.Db, row.Trade.Id); // le partenaire n'est plus lié à un corps de métier supprimé
         App.Db.Trades.Remove(App.Db.Trades.First(x => x.Id == row.Trade.Id));
         App.Db.SaveChanges();
         Reload();

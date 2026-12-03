@@ -16,10 +16,14 @@
                 <DataGridTextColumn Header="Corps de métier" Binding="{Binding Nom}" Width="*" MinWidth="200"/>
                 <DataGridTextColumn Header="Techniciens" Binding="{Binding Technicians}" Width="110"/>
                 <DataGridTextColumn Header="MP" Binding="{Binding Mp}" Width="70"/>
-                <DataGridTemplateColumn Width="200">
+                <DataGridTextColumn Header="Lié à" Binding="{Binding Linked}" Width="150"/>
+                <DataGridTemplateColumn Width="290">
                     <DataGridTemplateColumn.CellTemplate>
                         <DataTemplate>
                             <StackPanel Orientation="Horizontal">
+                                <Button Content="{Binding LinkLabel}" Style="{StaticResource SecondaryButton}" Padding="8,3" Margin="0,0,6,0"
+                                        ToolTip="Lier deux corps de métier : familles partagées, équilibrage des familles global"
+                                        Command="{Binding DataContext.LinkRowCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"/>
                                 <Button Content="Renommer" Style="{StaticResource SecondaryButton}" Padding="8,3" Margin="0,0,6,0"
                                         Command="{Binding DataContext.EditRowCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"/>
                                 <Button Content="Supprimer" Style="{StaticResource DangerButton}" Padding="8,3"
