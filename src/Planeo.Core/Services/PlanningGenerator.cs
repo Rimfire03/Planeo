@@ -72,7 +72,8 @@ public static class PlanningGenerator
                         baseline[i] = (idx + 1) % team.Count;
             }
 
-            var assign = new Balancer(occs, team.Count, avgHours, baseline, locked, PairHistory(db, ids, year, team)).Run();
+            var past = db.PlanningAssignments.AsNoTracking().Where(a => a.Year < year && ids.Contains(a.TaskId)).ToList();
+            var assign = new Balancer(occs, team.Count, avgHours, baseline, locked, PairHistory(past, team), TaskHistory(past, team)).Run();
 
             db.PlanningAssignments.RemoveRange(current);
             for (var i = 0; i < occs.Count; i++)
@@ -84,10 +85,12 @@ public static class PlanningGenerator
     }
 
     /// <summary>Paires de techniciens déjà réunies sur une même MP les années précédentes (pour ne pas reformer le même binôme).</summary>
-    private static List<(int Task, int A, int B)> PairHistory(PlaneoDbContext db, List<int> taskIds, int year, List<int> team)
+    private static List<(int Task, int Tech)> TaskHistory(List<PlanningAssignment> past, List<int> team) =>
+        past.Select(a => (a.TaskId, team.IndexOf(a.TechnicianId))).Where(x => x.Item2 >= 0).ToList();
+
+    private static List<(int Task, int A, int B)> PairHistory(List<PlanningAssignment> past, List<int> team)
     {
         var pairs = new List<(int, int, int)>();
-        var past = db.PlanningAssignments.AsNoTracking().Where(a => a.Year < year && taskIds.Contains(a.TaskId)).ToList();
         foreach (var g in past.GroupBy(a => (a.TaskId, a.Year, a.Month)))
         {
             var idx = g.Select(a => team.IndexOf(a.TechnicianId)).Where(i => i >= 0).Distinct().OrderBy(i => i).ToList();
@@ -117,8 +120,17 @@ public static class PlanningGenerator
         private readonly Dictionary<(int Task, int A, int B), int> _pairs = new();
         private double _pairCost; // somme des C(n,2) : chaque répétition d'une même paire sur une même MP coûte
         private const double PairWeight = 3;
+        private const double MonthWeight = 3; // l'équilibre de chaque mois passe avant celui de l'année
+        // Équilibre entre années : pour chaque MP, le nombre de fois que chaque technicien l'a faite (historique + année générée)
+        // doit rester égal à 1 près (MP annuelle et 5 techniciens : une fois tous les 5 ans chacun).
+        private const double TaskWeight = 1.5;
+        private readonly Dictionary<int, int> _taskIdx = new();
+        private readonly double[,] _tc;
+        private readonly double[] _ts, _tsq;
+        private double _taskCost;
 
-        public Balancer(List<Occ> occs, int technicians, double avgHours, int[] baseline, bool[] locked, List<(int Task, int A, int B)> history)
+        public Balancer(List<Occ> occs, int technicians, double avgHours, int[] baseline, bool[] locked,
+            List<(int Task, int A, int B)> history, List<(int Task, int Tech)> taskHistory)
         {
             _o = occs.ToArray(); _t = technicians; _avg = avgHours <= 0 ? 1 : avgHours; _baseline = baseline; _locked = locked;
             _assign = Enumerable.Repeat(-1, _o.Length).ToArray();
@@ -136,6 +148,19 @@ public static class PlanningGenerator
             }
             _groups = groups.ToArray();
             foreach (var (task, a, b) in history) BumpPair(task, a, b, +1);
+
+            foreach (var o in _o) if (!_taskIdx.ContainsKey(o.TaskId)) _taskIdx[o.TaskId] = _taskIdx.Count;
+            _tc = new double[_taskIdx.Count, _t]; _ts = new double[_taskIdx.Count]; _tsq = new double[_taskIdx.Count];
+            foreach (var (task, tech) in taskHistory) if (_taskIdx.ContainsKey(task)) BumpTask(task, tech, +1);
+        }
+
+        private void BumpTask(int task, int t, int sign)
+        {
+            var k = _taskIdx[task];
+            var before = _tsq[k] - _ts[k] * _ts[k] / _t;
+            var x = _tc[k, t];
+            _tsq[k] += (x + sign) * (x + sign) - x * x; _ts[k] += sign; _tc[k, t] = x + sign;
+            _taskCost += _tsq[k] - _ts[k] * _ts[k] / _t - before;
         }
 
         public int[] Run()
@@ -176,9 +201,40 @@ public static class PlanningGenerator
                     Put(i, best, +1);
                     if (best != cur) moved = true;
                 }
+                if (SwapWithinMonths()) moved = true;
                 if (!moved) break;
             }
             return _assign;
+        }
+
+        /// <summary>Échange les techniciens de deux occurrences du même mois quand cela améliore l'équilibre entre années, les
+        /// familles ou les binômes : le nombre de maintenances par mois et par technicien ne change pas, ce qu'un simple
+        /// déplacement ne permet pas.</summary>
+        private bool SwapWithinMonths()
+        {
+            var any = false;
+            for (var m = 1; m <= 12; m++)
+            {
+                var idx = Enumerable.Range(0, _o.Length).Where(i => _o[i].Month == m && !_locked[i]).ToList();
+                for (var x = 0; x < idx.Count; x++)
+                    for (var y = x + 1; y < idx.Count; y++)
+                    {
+                        int i = idx[x], j = idx[y], a = _assign[i], b = _assign[j];
+                        if (a == b) continue;
+                        var before = Cost() + Penalty(i, a) + Penalty(j, b);
+                        Put(i, a, -1); Put(j, b, -1);
+                        var done = false;
+                        if (!Conflict(i, b) && !Conflict(j, a))
+                        {
+                            Put(i, b, +1); Put(j, a, +1);
+                            if (Cost() + Penalty(i, b) + Penalty(j, a) < before - 1e-9) done = true;
+                            else { Put(i, b, -1); Put(j, a, -1); }
+                        }
+                        if (done) any = true;
+                        else { Put(i, a, +1); Put(j, b, +1); }
+                    }
+            }
+            return any;
         }
 
         private double Penalty(int i, int t) => _baseline[i] >= 0 && t != _baseline[i] ? MovePenalty : 0;
@@ -190,6 +246,7 @@ public static class PlanningGenerator
             var o = _o[i]; var h = o.Hours / _avg; var m = o.Month - 1;
             _count[t, m] += sign; _hours[t, m] += sign * h; _cy[t] += sign; _hy[t] += sign * h;
             if (o.Family > 0) _fam[o.Family, t] += sign;
+            BumpTask(o.TaskId, t, sign);
             foreach (var j in _groups[_groupOf[i]])
                 if (j != i && _assign[j] >= 0) BumpPair(o.TaskId, Math.Min(t, _assign[j]), Math.Max(t, _assign[j]), sign);
             _assign[i] = sign > 0 ? t : -1;
@@ -213,7 +270,7 @@ public static class PlanningGenerator
             {
                 double s = 0, s2 = 0, h = 0, h2 = 0;
                 for (var t = 0; t < _t; t++) { var x = _count[t, m]; var y = _hours[t, m]; s += x; s2 += x * x; h += y; h2 += y * y; }
-                c += Spread(s, s2, _t) + Spread(h, h2, _t);
+                c += MonthWeight * (Spread(s, s2, _t) + Spread(h, h2, _t));
             }
             double ys = 0, ys2 = 0, hs = 0, hs2 = 0;
             for (var t = 0; t < _t; t++) { ys += _cy[t]; ys2 += _cy[t] * _cy[t]; hs += _hy[t]; hs2 += _hy[t] * _hy[t]; }
@@ -224,7 +281,7 @@ public static class PlanningGenerator
                 for (var t = 0; t < _t; t++) { s += _fam[f, t]; s2 += _fam[f, t] * _fam[f, t]; }
                 c += 2 * Spread(s, s2, _t);
             }
-            return c + PairWeight * _pairCost;
+            return c + PairWeight * _pairCost + TaskWeight * _taskCost;
         }
     }
 }

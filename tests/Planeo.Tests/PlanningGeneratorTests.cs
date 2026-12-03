@@ -147,6 +147,48 @@ public class PlanningGeneratorTests
     }
 
     [Fact]
+    public void AnnualMpIsDoneOnceByEachTechnicianOverFiveYears()
+    {
+        using var db = NewDb();
+        var (trade, _) = Team(db, 5);
+        for (var m = 1; m <= 12; m++) AddMps(db, trade, 2, $"/{m}/");
+        for (var y = 2026; y <= 2030; y++) PlanningGenerator.Generate(db, y, new DateTime(y - 1, 12, 1));
+        var all = db.PlanningAssignments.AsNoTracking().ToList();
+        foreach (var g in all.GroupBy(a => a.TaskId))
+            Assert.Equal(5, g.Select(a => a.TechnicianId).Distinct().Count()); // 5 ans, 5 techniciens : jamais deux fois le même
+    }
+
+    [Fact]
+    public void YearsStayBalancedWhenTheTeamChangesBetweenYears()
+    {
+        using var db = NewDb();
+        var (trade, techs) = Team(db, 5);
+        for (var m = 1; m <= 12; m++) AddMps(db, trade, 5, $"/{m}/");
+        PlanningGenerator.Generate(db, 2026, new DateTime(2025, 12, 1));
+        var extra = new Technician { Nom = "Sixieme", Ordre = 9 };
+        db.Technicians.Add(extra);
+        db.SaveChanges();
+        db.TechnicianTrades.Add(new TechnicianTrade { TechnicianId = extra.Id, TradeId = trade.Id });
+        db.SaveChanges();
+        for (var y = 2027; y <= 2031; y++) PlanningGenerator.Generate(db, y, new DateTime(y - 1, 12, 1));
+        // 6 techniciens depuis 2027 : chaque année chacun a 10 maintenances (à 2 près) et la plupart des MP changent de technicien
+        // chaque année (équilibre mensuel et équilibre entre années sont deux contraintes qui se contrarient : rarement parfait)
+        var rows = db.PlanningAssignments.AsNoTracking().Where(a => a.Year >= 2027).ToList();
+        foreach (var y in rows.Select(a => a.Year).Distinct())
+        {
+            var c = techs.Append(extra).Select(t => rows.Count(a => a.Year == y && a.TechnicianId == t.Id)).ToList();
+            Assert.True(c.Max() - c.Min() <= 2, $"{y}: {string.Join(",", c)}");
+            for (var m = 1; m <= 12; m++) // l'équilibre mensuel reste la priorité
+            {
+                var cm = techs.Append(extra).Select(t => rows.Count(a => a.Year == y && a.Month == m && a.TechnicianId == t.Id)).ToList();
+                Assert.True(cm.Max() - cm.Min() <= 1, $"{y}/{m}: {string.Join(",", cm)}");
+            }
+        }
+        var tasks = rows.GroupBy(a => a.TaskId).ToList();
+        Assert.True(tasks.Count(g => g.Select(a => a.TechnicianId).Distinct().Count() == 5) >= tasks.Count * 0.6);
+    }
+
+    [Fact]
     public void SameTwoTechniciansAreNeverPairedTwiceOnTheSameMp()
     {
         using var db = NewDb();
