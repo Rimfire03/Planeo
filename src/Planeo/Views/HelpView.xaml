@@ -26,6 +26,19 @@
                     </TextBlock>
                 </StackPanel>
             </Border>
+
+            <Border Style="{StaticResource CardBorder}" Margin="0,0,0,16">
+                <StackPanel>
+                    <TextBlock Text="Planning de charge" FontWeight="SemiBold" Margin="0,0,0,6"/>
+                    <TextBlock Style="{StaticResource SectionText}" TextWrapping="Wrap">
+                        Le bouton vert « Générer les plannings » (en bas du menu) répartit les MP qui ont des mois de réalisation entre les
+                        techniciens de chaque corps de métier, en nombre et en heures, chaque mois. Régénérer la même année garde les
+                        affectations (technicien remplacé : ses MP passent au nouveau ; technicien ajouté : il se met au niveau des autres ;
+                        mois commencés ou passés figés). Générer l'année suivante fait tourner les techniciens. Le résultat est dans l'onglet
+                        « Planning de charge » de chaque corps de métier, avec un export Excel.
+                    </TextBlock>
+                </StackPanel>
+            </Border>
         </StackPanel>
     </ScrollViewer>
 </UserControl>

@@ -2,7 +2,9 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:app="clr-namespace:Planeo">
-    <DockPanel Margin="24">
+    <TabControl Margin="12">
+    <TabItem Header="Maintenances (MP)">
+    <DockPanel Margin="12">
         <StackPanel DockPanel.Dock="Top" Margin="0,0,0,12">
             <Grid>
                 <Grid.ColumnDefinitions>
@@ -51,4 +53,40 @@
             </DataGrid.Columns>
         </DataGrid>
     </DockPanel>
+    </TabItem>
+    <TabItem Header="Planning de charge">
+        <DockPanel Margin="12">
+            <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,8">
+                <TextBlock Text="Année :" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                <ComboBox ItemsSource="{Binding Planning.Years}" SelectedItem="{Binding Planning.SelectedYear}" Width="90" Margin="0,0,16,0"/>
+                <Button Content="Exporter vers Excel" Style="{StaticResource SecondaryButton}" Command="{Binding Planning.ExportExcelCommand}"
+                        ToolTip="Classeur Excel : un onglet récapitulatif et un onglet par technicien"/>
+            </StackPanel>
+            <TextBlock DockPanel.Dock="Top" Text="{Binding Planning.Note}" Style="{StaticResource SectionText}" TextWrapping="Wrap" Margin="0,0,0,10"/>
+            <TabControl ItemsSource="{Binding Planning.Tabs}">
+                <TabControl.ItemTemplate>
+                    <DataTemplate><TextBlock Text="{Binding Header}"/></DataTemplate>
+                </TabControl.ItemTemplate>
+                <TabControl.ContentTemplate>
+                    <DataTemplate>
+                        <Grid>
+                            <DataGrid ItemsSource="{Binding Recap}" AutoGenerateColumns="True" IsReadOnly="True" CanUserAddRows="False"
+                                      HeadersVisibility="Column" RowHeight="32" Visibility="{Binding IsRecap, Converter={StaticResource BoolToVis}}"/>
+                            <DataGrid ItemsSource="{Binding Lines}" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False"
+                                      HeadersVisibility="Column" RowHeight="32" Visibility="{Binding IsLines, Converter={StaticResource BoolToVis}}">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="Mois" Binding="{Binding Mois}" Width="70"/>
+                                    <DataGridTextColumn Header="N° MP" Binding="{Binding Numero}" Width="70"/>
+                                    <DataGridTextColumn Header="Intitulé" Binding="{Binding Titre}" Width="*" MinWidth="260"/>
+                                    <DataGridTextColumn Header="Famille" Binding="{Binding Famille}" Width="150"/>
+                                    <DataGridTextColumn Header="Durée" Binding="{Binding Duree}" Width="120"/>
+                                </DataGrid.Columns>
+                            </DataGrid>
+                        </Grid>
+                    </DataTemplate>
+                </TabControl.ContentTemplate>
+            </TabControl>
+        </DockPanel>
+    </TabItem>
+    </TabControl>
 </UserControl>

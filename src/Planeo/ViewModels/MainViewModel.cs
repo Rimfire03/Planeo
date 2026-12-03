@@ -4,6 +4,7 @@ using CommunityToolkit.Mvvm.Input;
 using Microsoft.EntityFrameworkCore;
 using Planeo.Core.Models;
 using Planeo.Core.Services;
+using Planeo.Services;
 using Planeo.Core.Services.Licensing;
 
 namespace Planeo.ViewModels;
@@ -123,6 +124,27 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
         value?.Reset(); // écran reconstruit à chaque sélection : données toujours à jour (autre poste)
         CurrentViewModel = value?.GetOrCreateViewModel();
+    }
+
+    /// <summary>Bouton « Générer les plannings » : demande l'année puis répartit les MP entre les techniciens de chaque corps de métier
+    /// (voir PlanningGenerator).</summary>
+    [RelayCommand]
+    private void GeneratePlannings()
+    {
+        if (!App.GuardWritable()) return;
+        var year = DateTime.Today.Year;
+        if (!App.Dialogs.EditFields("Générer les plannings de charge", new List<EditField>
+            { EditField.IntField("Année du planning", () => year, x => year = x, required: true) })) return;
+        if (year is < 2000 or > 2100) { App.Dialogs.ShowMessage("Planning de charge", "Année invalide."); return; }
+
+        var results = PlanningGenerator.Generate(App.Db, year, DateTime.Today);
+        var lines = results.Select(r => r.Technicians == 0
+            ? $"{r.TradeName} : aucun technicien actif rattaché, ignoré."
+            : $"{r.TradeName} : {r.Occurrences} affectations pour {r.Technicians} technicien(s)" + (r.MpIgnored > 0 ? $" ({r.MpIgnored} MP sans mois ignorées)." : "."));
+        App.Dialogs.ShowMessage("Planning de charge " + year, results.Count == 0 ? "Aucun corps de métier." : string.Join("\n", lines));
+
+        SelectedItem?.Reset();
+        CurrentViewModel = SelectedItem?.GetOrCreateViewModel();
     }
 
     [RelayCommand] private void ShowHelp() => SelectedItem = HelpItem;

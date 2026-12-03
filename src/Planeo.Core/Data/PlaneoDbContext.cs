@@ -31,6 +31,7 @@ public class PlaneoDbContext : DbContext
     public DbSet<Technician> Technicians => Set<Technician>();
     public DbSet<MaintenanceTask> MaintenanceTasks => Set<MaintenanceTask>();
     public DbSet<Trade> Trades => Set<Trade>();
+    public DbSet<PlanningAssignment> PlanningAssignments => Set<PlanningAssignment>();
     public DbSet<TechnicianTrade> TechnicianTrades => Set<TechnicianTrade>();
 
     protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)

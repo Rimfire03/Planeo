@@ -80,3 +80,17 @@ public class MaintenanceTask : ISiteScoped
     public DateTime? CompletedAt { get; set; }
     public string CompletedBy { get; set; } = string.Empty;
 }
+
+/// <summary>Une ligne du planning de charge : un technicien pour une MP, un mois d'une année (<see cref="Slot"/> : rang du
+/// technicien quand la MP en demande plusieurs). Pas de clé étrangère vers le technicien : si le technicien disparaît, la ligne
+/// reste et sera reprise par la génération suivante (voir PlanningGenerator).</summary>
+public class PlanningAssignment : ISiteScoped
+{
+    public int Id { get; set; }
+    public int SiteId { get; set; }
+    public int TaskId { get; set; }
+    public int Year { get; set; }
+    public int Month { get; set; }
+    public int Slot { get; set; }
+    public int TechnicianId { get; set; }
+}

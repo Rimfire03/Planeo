@@ -1,0 +1,195 @@
+using Microsoft.EntityFrameworkCore;
+using Planeo.Core.Data;
+using Planeo.Core.Models;
+using Planeo.Core.Services;
+using Xunit;
+
+namespace Planeo.Tests;
+
+public class PlanningGeneratorTests
+{
+    private static PlaneoDbContext NewDb()
+    {
+        var f = new DbContextFactory(Path.Combine(Path.GetTempPath(), $"planeo-test-{Guid.NewGuid():N}.db"));
+        f.EnsureDatabaseUpToDate("0.0.0");
+        return f.Create();
+    }
+
+    private static (Trade trade, List<Technician> techs) Team(PlaneoDbContext db, int n)
+    {
+        var trade = new Trade { Nom = "CVC" };
+        db.Trades.Add(trade);
+        var techs = Enumerable.Range(1, n).Select(i => new Technician { Nom = "T" + i, Ordre = i }).ToList();
+        db.Technicians.AddRange(techs);
+        db.SaveChanges();
+        db.TechnicianTrades.AddRange(techs.Select(t => new TechnicianTrade { TechnicianId = t.Id, TradeId = trade.Id }));
+        db.SaveChanges();
+        return (trade, techs);
+    }
+
+    private static void AddMps(PlaneoDbContext db, Trade trade, int count, string months = "/1/", string famille = "", double? hours = null)
+    {
+        var start = db.MaintenanceTasks.Count();
+        for (var i = 0; i < count; i++)
+            db.MaintenanceTasks.Add(new MaintenanceTask { Titre = "MP" + (start + i), NumeroMp = start + i + 1, TradeId = trade.Id, Mois = months, Famille = famille, HeuresTheoriques = hours });
+        db.SaveChanges();
+    }
+
+    private static Dictionary<(int, int, int), int> Snapshot(PlaneoDbContext db, int year) =>
+        db.PlanningAssignments.AsNoTracking().Where(a => a.Year == year).ToList().ToDictionary(a => (a.TaskId, a.Month, a.Slot), a => a.TechnicianId);
+
+    [Fact]
+    public void SpreadsLoadEvenlyEachMonthAndOverTheYear()
+    {
+        using var db = NewDb();
+        var (trade, techs) = Team(db, 5);
+        // 20 MP trimestrielles + 10 MP annuelles réparties sur des mois différents
+        for (var i = 0; i < 20; i++) AddMps(db, trade, 1, "/1/4/7/10/");
+        for (var m = 1; m <= 10; m++) AddMps(db, trade, 1, $"/{m}/");
+        PlanningGenerator.Generate(db, 2026, new DateTime(2026, 1, 1));
+        var all = db.PlanningAssignments.AsNoTracking().ToList();
+        // total par technicien : écart max 1
+        var perTech = techs.Select(t => all.Count(a => a.TechnicianId == t.Id)).ToList();
+        Assert.True(perTech.Max() - perTech.Min() <= 1, string.Join(",", perTech));
+        // chaque mois : écart max 1
+        for (var m = 1; m <= 12; m++)
+        {
+            var c = techs.Select(t => all.Count(a => a.TechnicianId == t.Id && a.Month == m)).ToList();
+            Assert.True(c.Max() - c.Min() <= 1, $"mois {m}: {string.Join(",", c)}");
+        }
+    }
+
+    [Fact]
+    public void RegeneratingSameYearKeepsEveryAssignment()
+    {
+        using var db = NewDb();
+        var (trade, _) = Team(db, 5);
+        AddMps(db, trade, 25, "/3/9/");
+        PlanningGenerator.Generate(db, 2026, new DateTime(2026, 1, 1));
+        var first = Snapshot(db, 2026);
+        PlanningGenerator.Generate(db, 2026, new DateTime(2026, 1, 1));
+        Assert.Equal(first, Snapshot(db, 2026));
+    }
+
+    [Fact]
+    public void ReplacedTechnicianIsTakenOverByTheNewOne()
+    {
+        using var db = NewDb();
+        var (trade, techs) = Team(db, 5);
+        AddMps(db, trade, 25, "/2/8/");
+        PlanningGenerator.Generate(db, 2026, new DateTime(2026, 1, 1));
+        var before = Snapshot(db, 2026);
+        var gone = techs[2];
+        db.TechnicianTrades.RemoveRange(db.TechnicianTrades.Where(l => l.TechnicianId == gone.Id));
+        db.Technicians.Remove(gone);
+        var fresh = new Technician { Nom = "Nouveau", Ordre = 9 };
+        db.Technicians.Add(fresh);
+        db.SaveChanges();
+        db.TechnicianTrades.Add(new TechnicianTrade { TechnicianId = fresh.Id, TradeId = trade.Id });
+        db.SaveChanges();
+        PlanningGenerator.Generate(db, 2026, new DateTime(2026, 1, 1));
+        var after = Snapshot(db, 2026);
+        foreach (var (key, tech) in before)
+            Assert.Equal(tech == gone.Id ? fresh.Id : tech, after[key]);
+    }
+
+    [Fact]
+    public void AddingATechnicianTakesAboutASixthFromEachAndKeepsMostOfTheRest()
+    {
+        using var db = NewDb();
+        var (trade, techs) = Team(db, 5);
+        for (var m = 1; m <= 12; m++) AddMps(db, trade, 5, $"/{m}/", hours: 1);
+        PlanningGenerator.Generate(db, 2026, new DateTime(2026, 1, 1));
+        var before = Snapshot(db, 2026);
+        var extra = new Technician { Nom = "Sixieme", Ordre = 9 };
+        db.Technicians.Add(extra);
+        db.SaveChanges();
+        db.TechnicianTrades.Add(new TechnicianTrade { TechnicianId = extra.Id, TradeId = trade.Id });
+        db.SaveChanges();
+        PlanningGenerator.Generate(db, 2026, new DateTime(2026, 1, 1));
+        var after = Snapshot(db, 2026);
+        var all = after.Values.ToList();
+        var counts = techs.Append(extra).Select(t => all.Count(x => x == t.Id)).ToList();
+        Assert.True(counts.Max() - counts.Min() <= 1, string.Join(",", counts));
+        var moved = before.Count(kv => after[kv.Key] != kv.Value);
+        Assert.InRange(moved, 8, 12); // 60 occurrences / 6 techniciens = 10 reprises au total, pas de remaniement général
+    }
+
+    [Fact]
+    public void LockedMonthsDoNotMoveWhenRegeneratingTheCurrentYear()
+    {
+        using var db = NewDb();
+        var (trade, _) = Team(db, 5);
+        for (var m = 1; m <= 12; m++) AddMps(db, trade, 5, $"/{m}/");
+        PlanningGenerator.Generate(db, 2026, new DateTime(2026, 1, 1));
+        var before = Snapshot(db, 2026);
+        var extra = new Technician { Nom = "Sixieme", Ordre = 9 };
+        db.Technicians.Add(extra);
+        db.SaveChanges();
+        db.TechnicianTrades.Add(new TechnicianTrade { TechnicianId = extra.Id, TradeId = trade.Id });
+        db.SaveChanges();
+        PlanningGenerator.Generate(db, 2026, new DateTime(2026, 5, 10)); // mai en cours : janvier à mai figés
+        var after = Snapshot(db, 2026);
+        foreach (var kv in before.Where(kv => kv.Key.Item2 <= 5)) Assert.Equal(kv.Value, after[kv.Key]);
+    }
+
+    [Fact]
+    public void NewYearRotatesTechnicians()
+    {
+        using var db = NewDb();
+        var (trade, _) = Team(db, 5);
+        for (var m = 1; m <= 12; m++) AddMps(db, trade, 5, $"/{m}/");
+        PlanningGenerator.Generate(db, 2026, new DateTime(2026, 1, 1));
+        PlanningGenerator.Generate(db, 2027, new DateTime(2026, 12, 1));
+        var a = Snapshot(db, 2026); var b = Snapshot(db, 2027);
+        Assert.Equal(a.Count, b.Count);
+        Assert.All(a, kv => Assert.NotEqual(kv.Value, b[kv.Key]));
+    }
+
+    [Fact]
+    public void ReportAndExcelExportCoverEveryTechnician()
+    {
+        using var db = NewDb();
+        var (trade, techs) = Team(db, 3);
+        AddMps(db, trade, 6, "/1/7/", hours: 2);
+        PlanningGenerator.Generate(db, 2026, new DateTime(2026, 1, 1));
+        Assert.Equal(new[] { 2026 }, PlanReport.Years(db, trade.Id));
+        var report = PlanReport.Build(db, trade.Id, 2026);
+        Assert.Equal(3, report.Techs.Count);
+        Assert.Equal(12, report.Techs.Sum(t => t.TotalCount));
+        Assert.Equal(24.0, report.Techs.Sum(t => t.TotalHours));
+        var path = Path.Combine(Path.GetTempPath(), $"planeo-export-{Guid.NewGuid():N}.xlsx");
+        report.ExportExcel(path);
+        using var wb = new ClosedXML.Excel.XLWorkbook(path);
+        Assert.Equal(4, wb.Worksheets.Count); // récapitulatif + 3 techniciens
+        Assert.Equal("Récapitulatif", wb.Worksheet(1).Name);
+    }
+
+    [Fact]
+    public void FamilyIsSharedAmongTechnicians()
+    {
+        using var db = NewDb();
+        var (trade, techs) = Team(db, 5);
+        AddMps(db, trade, 5, "/6/", famille: "Chaudières");
+        AddMps(db, trade, 15, "/6/");
+        PlanningGenerator.Generate(db, 2026, new DateTime(2026, 1, 1));
+        var familyIds = db.MaintenanceTasks.Where(t => t.Famille == "Chaudières").Select(t => t.Id).ToList();
+        var counts = techs.Select(t => db.PlanningAssignments.Count(a => familyIds.Contains(a.TaskId) && a.TechnicianId == t.Id)).ToList();
+        Assert.All(counts, c => Assert.Equal(1, c));
+    }
+
+    [Fact]
+    public void RequiredTechniciansAreDistinctAndMpsWithoutMonthsAreIgnored()
+    {
+        using var db = NewDb();
+        var (trade, _) = Team(db, 3);
+        db.MaintenanceTasks.Add(new MaintenanceTask { Titre = "Duo", NumeroMp = 1, TradeId = trade.Id, Mois = "/4/", TechniciensRequis = 2 });
+        db.MaintenanceTasks.Add(new MaintenanceTask { Titre = "Hebdo", NumeroMp = 2, TradeId = trade.Id, FrequenceJours = 7 });
+        db.SaveChanges();
+        var r = PlanningGenerator.Generate(db, 2026, new DateTime(2026, 1, 1)).Single();
+        Assert.Equal(1, r.MpIgnored);
+        var rows = db.PlanningAssignments.ToList();
+        Assert.Equal(2, rows.Count);
+        Assert.Equal(2, rows.Select(a => a.TechnicianId).Distinct().Count());
+    }
+}

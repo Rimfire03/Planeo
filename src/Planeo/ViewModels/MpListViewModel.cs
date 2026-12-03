@@ -28,6 +28,9 @@ public partial class MpListViewModel : ObservableObject
     private readonly int _tradeId;
 
     public string Title { get; }
+
+    /// <summary>Onglet « Planning de charge » de ce corps de métier.</summary>
+    public TradePlanningViewModel Planning { get; }
     public ObservableCollection<MpRow> Rows { get; } = new();
 
     /// <summary>Familles existantes du corps de métier (celles de ses MP).</summary>
@@ -46,6 +49,7 @@ public partial class MpListViewModel : ObservableObject
     {
         _tradeId = tradeId;
         Title = App.Db.Trades.AsNoTracking().FirstOrDefault(t => t.Id == tradeId)?.Nom ?? "Corps de métier";
+        Planning = new TradePlanningViewModel(tradeId);
         Load();
     }
 

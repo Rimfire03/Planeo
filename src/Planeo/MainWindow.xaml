@@ -159,6 +159,24 @@
                     <!-- Séparateur entre le menu défilant (modules) et la section épinglée Paramètres/Aide ci-dessus. -->
                     <Border DockPanel.Dock="Bottom" Height="1" Background="{StaticResource BrushSidebarBorder}" Margin="16,4,16,8"/>
 
+                    <!-- « Générer les plannings » : encadré vert, juste au-dessus du séparateur (déclaré après lui). -->
+                    <Border DockPanel.Dock="Bottom" Margin="10,0,10,6" CornerRadius="6" BorderThickness="2" BorderBrush="#22C55E" Cursor="Hand">
+                        <Border.InputBindings>
+                            <MouseBinding MouseAction="LeftClick" Command="{Binding GeneratePlanningsCommand}"/>
+                        </Border.InputBindings>
+                        <Border.Style>
+                            <Style TargetType="Border">
+                                <Setter Property="Background" Value="Transparent"/>
+                                <Style.Triggers>
+                                    <Trigger Property="IsMouseOver" Value="True">
+                                        <Setter Property="Background" Value="#1422C55E"/>
+                                    </Trigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Border.Style>
+                        <TextBlock Text="Générer les plannings" FontSize="13" FontWeight="SemiBold" Foreground="#4ADE80" HorizontalAlignment="Center" Margin="10,8"/>
+                    </Border>
+
                     <!-- Menu de navigation -->
                     <TreeView x:Name="NavigationTree" ItemsSource="{Binding NavigationItems}"
                               Background="Transparent" BorderThickness="0" Margin="4,0"
