@@ -9,7 +9,7 @@
     <AssemblyName>Planeo</AssemblyName>
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
     <InvariantGlobalization>false</InvariantGlobalization>
-    <Version>0.1.12</Version>
+    <Version>0.1.13</Version>
     <Company>TomLine prod&amp;co</Company>
     <Copyright>© TomLine prod&amp;co by Thomas Guidez</Copyright>
   </PropertyGroup>
