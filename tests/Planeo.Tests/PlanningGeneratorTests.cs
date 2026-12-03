@@ -217,6 +217,36 @@ public class PlanningGeneratorTests
     }
 
     [Fact]
+    public void TechnicianInSeveralTradesSeesAllOfThemAndKeepsAFairTotalLoad()
+    {
+        using var db = NewDb();
+        var a = new Trade { Nom = "A" }; var b = new Trade { Nom = "B" };
+        db.Trades.AddRange(a, b);
+        var shared = new Technician { Nom = "Partagé", Ordre = 1 };
+        var x = new Technician { Nom = "X", Ordre = 2 }; var y = new Technician { Nom = "Y", Ordre = 3 };
+        db.Technicians.AddRange(shared, x, y);
+        db.SaveChanges();
+        db.TechnicianTrades.AddRange(new TechnicianTrade { TechnicianId = shared.Id, TradeId = a.Id }, new TechnicianTrade { TechnicianId = x.Id, TradeId = a.Id },
+            new TechnicianTrade { TechnicianId = shared.Id, TradeId = b.Id }, new TechnicianTrade { TechnicianId = y.Id, TradeId = b.Id });
+        db.SaveChanges();
+        AddMps(db, a, 12, "/5/", hours: 1);
+        AddMps(db, b, 12, "/5/", hours: 1);
+        PlanningGenerator.Generate(db, 2026, new DateTime(2026, 1, 1));
+        var rows = db.PlanningAssignments.AsNoTracking().ToList();
+        var total = new[] { shared, x, y }.Select(t => rows.Count(r => r.TechnicianId == t.Id)).ToList();
+        Assert.True(total.Max() - total.Min() <= 2, string.Join(",", total)); // sans charge commune : 12, 12 et 24 pour le partagé
+        var report = PlanReport.Build(db, a.Id, 2026);
+        var mine = report.Techs.Single(t => t.Name == "Partagé");
+        Assert.Equal(new[] { "A", "B" }, mine.Lines.Select(l => l.Trade).Distinct().OrderBy(s => s).ToArray()); // les deux corps de métier
+        Assert.True(mine.InSeveralTrades);
+        Assert.True(mine.AllCount > mine.TotalCount);
+        var path = Path.Combine(Path.GetTempPath(), $"planeo-export-{Guid.NewGuid():N}.xlsx");
+        report.ExportExcel(path);
+        using var wb = new ClosedXML.Excel.XLWorkbook(path);
+        Assert.Contains(wb.Worksheet("Partagé").CellsUsed(), c => c.GetString() == "B"); // l'onglet du technicien liste aussi le corps de métier B
+    }
+
+    [Fact]
     public void SameTwoTechniciansAreNeverPairedTwiceOnTheSameMp()
     {
         using var db = NewDb();

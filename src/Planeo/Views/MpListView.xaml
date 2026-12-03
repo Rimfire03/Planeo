@@ -76,6 +76,7 @@
                                       HeadersVisibility="Column" RowHeight="32" Visibility="{Binding IsLines, Converter={StaticResource BoolToVis}}">
                                 <DataGrid.Columns>
                                     <DataGridTextColumn Header="Mois" Binding="{Binding Mois}" Width="70"/>
+                                    <DataGridTextColumn Header="Corps de métier" Binding="{Binding Corps}" Width="140"/>
                                     <DataGridTextColumn Header="N° MP" Binding="{Binding Numero}" Width="70"/>
                                     <DataGridTextColumn Header="Intitulé" Binding="{Binding Titre}" Width="*" MinWidth="260"/>
                                     <DataGridTextColumn Header="Famille" Binding="{Binding Famille}" Width="150"/>

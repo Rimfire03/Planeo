@@ -20,7 +20,24 @@ public static class PlanningGenerator
         var results = new List<PlanTradeResult>();
         var allTaskIds = db.MaintenanceTasks.AsNoTracking().Select(t => t.Id).ToHashSet();
         db.PlanningAssignments.RemoveRange(db.PlanningAssignments.Where(a => !allTaskIds.Contains(a.TaskId)).ToList()); // MP supprimées
+        db.SaveChanges();
 
+        // Durée de chaque MP (manquante : moyenne de son corps de métier), pour la charge que les autres corps de métier font peser
+        // sur un technicien rattaché à plusieurs.
+        var hoursOf = new Dictionary<int, double>();
+        foreach (var g in db.MaintenanceTasks.AsNoTracking().ToList().GroupBy(t => t.TradeId))
+        {
+            var known = g.Where(t => t.HeuresTheoriques is > 0 && MpMonths.Parse(t.Mois).Count > 0).Select(t => t.HeuresTheoriques!.Value).ToList();
+            var average = known.Count > 0 ? known.Average() : 1.0;
+            foreach (var t in g) hoursOf[t.Id] = t.HeuresTheoriques is > 0 ? t.HeuresTheoriques!.Value : average;
+        }
+
+        // Technicien dans plusieurs corps de métier : deux passes, pour que chaque corps de métier tienne compte de la charge de
+        // l'autre (le premier planifié ne la connaît pas à la première génération).
+        var shared = db.TechnicianTrades.AsNoTracking().GroupBy(l => l.TechnicianId).Any(g => g.Count() > 1);
+        for (var pass = 0; pass < (shared ? 2 : 1); pass++)
+        {
+        results.Clear();
         foreach (var trade in db.Trades.AsNoTracking().OrderBy(t => t.Nom).ToList())
         {
             var tasks = db.MaintenanceTasks.AsNoTracking().Where(t => t.TradeId == trade.Id).OrderBy(t => t.NumeroMp).ThenBy(t => t.Id).ToList();
@@ -72,15 +89,27 @@ public static class PlanningGenerator
                         baseline[i] = (idx + 1) % team.Count;
             }
 
+            // Charge déjà portée par ces techniciens dans les autres corps de métier cette année (nombre et heures par mois).
+            var baseCount = new double[team.Count, 12];
+            var baseHours = new double[team.Count, 12];
+            foreach (var a in db.PlanningAssignments.AsNoTracking().Where(a => a.Year == year && !ids.Contains(a.TaskId)).ToList())
+            {
+                var ti = team.IndexOf(a.TechnicianId);
+                if (ti < 0 || a.Month is < 1 or > 12) continue;
+                baseCount[ti, a.Month - 1]++;
+                baseHours[ti, a.Month - 1] += hoursOf.GetValueOrDefault(a.TaskId, avgHours) / avgHours;
+            }
+
             var past = db.PlanningAssignments.AsNoTracking().Where(a => a.Year < year && ids.Contains(a.TaskId)).ToList();
-            var assign = new Balancer(occs, team.Count, avgHours, baseline, locked, PairHistory(past, team), TaskHistory(past, team)).Run();
+            var assign = new Balancer(occs, team.Count, avgHours, baseline, locked, PairHistory(past, team), TaskHistory(past, team), baseCount, baseHours).Run();
 
             db.PlanningAssignments.RemoveRange(current);
             for (var i = 0; i < occs.Count; i++)
                 db.PlanningAssignments.Add(new PlanningAssignment { TaskId = occs[i].TaskId, Year = year, Month = occs[i].Month, Slot = occs[i].Slot, TechnicianId = team[assign[i]] });
             results.Add(new PlanTradeResult(trade.Id, trade.Nom, team.Count, occs.Count, tasks.Count - eligible.Count));
+            db.SaveChanges(); // le corps de métier suivant voit ces affectations
         }
-        db.SaveChanges();
+        }
         return results;
     }
 
@@ -130,13 +159,19 @@ public static class PlanningGenerator
         private double _taskCost;
 
         public Balancer(List<Occ> occs, int technicians, double avgHours, int[] baseline, bool[] locked,
-            List<(int Task, int A, int B)> history, List<(int Task, int Tech)> taskHistory)
+            List<(int Task, int A, int B)> history, List<(int Task, int Tech)> taskHistory, double[,] baseCount, double[,] baseHours)
         {
             _o = occs.ToArray(); _t = technicians; _avg = avgHours <= 0 ? 1 : avgHours; _baseline = baseline; _locked = locked;
             _assign = Enumerable.Repeat(-1, _o.Length).ToArray();
             _families = _o.Length == 0 ? 0 : _o.Max(x => x.Family);
             _count = new double[_t, 12]; _hours = new double[_t, 12]; _fam = new double[_families + 1, _t];
             _cy = new double[_t]; _hy = new double[_t];
+            for (var t = 0; t < _t; t++)
+                for (var m = 0; m < 12; m++)
+                {
+                    _count[t, m] = baseCount[t, m]; _hours[t, m] = baseHours[t, m];
+                    _cy[t] += baseCount[t, m]; _hy[t] += baseHours[t, m];
+                }
             var keys = new Dictionary<(int, int), int>();
             _groupOf = new int[_o.Length];
             var groups = new List<List<int>>();

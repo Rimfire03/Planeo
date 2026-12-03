@@ -6,7 +6,7 @@ using Planeo.Core.Services;
 
 namespace Planeo.ViewModels;
 
-public sealed record PlanLineRow(string Mois, string Numero, string Titre, string Famille, string Duree);
+public sealed record PlanLineRow(string Mois, string Corps, string Numero, string Titre, string Famille, string Duree);
 
 /// <summary>Un onglet du planning de charge : le récapitulatif (technicien × mois) ou le planning d'un technicien.</summary>
 public sealed record PlanTab(string Header, DataView? Recap, List<PlanLineRow>? Lines)
@@ -50,29 +50,32 @@ public partial class TradePlanningViewModel : ObservableObject
             return;
         }
         var report = _report = PlanReport.Build(App.Db, _tradeId, year);
-        Note = $"Planning {year} : maintenances réparties entre les techniciens du corps de métier, en nombre et en heures. Durée manquante comptée à la moyenne ({report.AvgHours:0.#} h).";
+        Note = $"Planning {year} : maintenances réparties entre les techniciens du corps de métier, en nombre et en heures. L'onglet d'un technicien montre toutes ses maintenances, de tous ses corps de métier ; la colonne « Tous corps de métier » du récapitulatif apparaît pour les techniciens rattachés à plusieurs. Durée manquante comptée à la moyenne ({report.AvgHours:0.#} h).";
 
         var table = new DataTable();
         table.Columns.Add("Technicien");
         foreach (var m in MpMonths.ShortNames) table.Columns.Add(m);
         table.Columns.Add("Total");
+        table.Columns.Add("Tous corps de métier");
         foreach (var t in report.Techs)
         {
             var row = table.NewRow();
             row[0] = t.Name;
             for (var m = 1; m <= 12; m++) row[m] = Cell(t.Count(m), t.Hours(m));
             row[13] = Cell(t.TotalCount, t.TotalHours);
+            row[14] = t.InSeveralTrades ? Cell(t.AllCount, t.AllHours) : "";
             table.Rows.Add(row);
         }
         var total = table.NewRow();
         total[0] = "Total";
         for (var m = 1; m <= 12; m++) total[m] = Cell(report.Techs.Sum(t => t.Count(m)), report.Techs.Sum(t => t.Hours(m)));
         total[13] = Cell(report.Techs.Sum(t => t.TotalCount), report.Techs.Sum(t => t.TotalHours));
+        total[14] = "";
         table.Rows.Add(total);
         Tabs.Add(new PlanTab("Récapitulatif", table.DefaultView, null));
 
         foreach (var t in report.Techs)
-            Tabs.Add(new PlanTab(t.Name, null, t.Lines.Select(l => new PlanLineRow(MpMonths.ShortNames[l.Month - 1], l.Numero?.ToString() ?? "", l.Titre, l.Famille,
+            Tabs.Add(new PlanTab(t.Name, null, t.Lines.Select(l => new PlanLineRow(MpMonths.ShortNames[l.Month - 1], l.Trade, l.Numero?.ToString() ?? "", l.Titre, l.Famille,
                 $"{l.Hours:0.##} h{(l.HoursEstimated ? " (estimée)" : "")}")).ToList()));
     }
 
