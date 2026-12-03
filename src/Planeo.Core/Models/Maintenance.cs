@@ -64,6 +64,9 @@ public class MaintenanceTask : ISiteScoped
     /// une MP du corps de métier la porte, donc elle disparaît d'elle-même avec sa dernière MP.</summary>
     public string Famille { get; set; } = string.Empty;
 
+    /// <summary>Durée théorique de réalisation, en heures (null = non renseignée).</summary>
+    public double? HeuresTheoriques { get; set; }
+
     /// <summary>Nombre de techniciens nécessaires pour réaliser l'intervention.</summary>
     public int TechniciensRequis { get; set; } = 1;
 

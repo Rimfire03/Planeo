@@ -19,6 +19,7 @@ internal static class DatabaseMigrations
         (6, "MP : suppression des données mode, prestataire, technicien, tolérance", ClearRemovedMpData),
         (7, "MP : famille", AddTaskFamille),
         (8, "MP : mois de réalisation, fréquences converties en mois", AddTaskMois),
+        (9, "MP : durée théorique en heures", AddTaskHeures),
     };
 
     /// <summary>Mode, prestataire, technicien et tolérance ne sont plus gérés : leurs valeurs sont effacées (les colonnes restent,
@@ -42,6 +43,9 @@ internal static class DatabaseMigrations
         }
         db.SaveChanges();
     }
+
+    private static void AddTaskHeures(PlaneoDbContext db) =>
+        Add(db, "MaintenanceTasks", "HeuresTheoriques", "REAL NULL", "double precision NULL", "double NULL", "float NULL");
 
     private static void AddTaskMois(PlaneoDbContext db)
     {
@@ -128,6 +132,7 @@ internal static class DatabaseMigrations
         (6, "MP : suppression des données mode, prestataire, technicien, tolérance", ClearRemovedMpData),
         (7, "MP : famille", AddTaskFamille),
         (8, "MP : mois de réalisation, fréquences converties en mois", AddTaskMois),
+        (9, "MP : durée théorique en heures", AddTaskHeures),
     };
 
     internal static IReadOnlyList<(int Version, string Description, Action<PlaneoDbContext> Apply)> ServerPlan(int fromVersion)

@@ -17,6 +17,7 @@ public sealed record MpRow(MaintenanceTask Task)
     /// <summary>Mois de réalisation (« Jan, Avr, Jul, Oct ») ou, à défaut, la fréquence en jours (« Hebdomadaire », « Annuelle »…).</summary>
     public string Periodicite => Task.Mois.Length > 0 ? MpMonths.Display(Task.Mois) : MpMonths.FrequencyText(Task.FrequenceJours);
     public string Requis => Task.TechniciensRequis.ToString();
+    public string Heures => Task.HeuresTheoriques is { } h ? $"{h:0.##} h" : "";
     public string Notes => Task.Notes;
 }
 
@@ -77,6 +78,7 @@ public partial class MpListViewModel : ObservableObject
     private bool Edit(string title, MaintenanceTask t)
     {
         var numero = t.NumeroMp; var titre = t.Titre; var type = t.TypeMp; var notes = t.Notes;
+        var heures = (decimal)(t.HeuresTheoriques ?? 0);
         var requis = t.TechniciensRequis; var freq = t.FrequenceJours; var months = MpMonths.Parse(t.Mois);
         var load = MpMonths.Load(App.Db.MaintenanceTasks.AsNoTracking().Where(x => x.TradeId == _tradeId && x.Id != t.Id).Select(x => x.Mois).ToList());
         var ok = App.Dialogs.EditFields(title, new List<EditField>
@@ -86,6 +88,7 @@ public partial class MpListViewModel : ObservableObject
             EditField.Text("Type", () => type, x => type = x),
             EditField.MonthsField("Mois de réalisation", () => months, x => months = x, load),
             EditField.IntField("Fréquence en jours (si pas en mois : hebdomadaire, pluriannuelle…)", () => freq, x => freq = x),
+            EditField.DecimalField("Durée théorique (heures, 0 = non renseignée)", () => heures, x => heures = x),
             EditField.IntField("Techniciens requis", () => requis, x => requis = x, required: true),
             EditField.Multiline("Notes", () => notes, x => notes = x ?? "")
         });
@@ -97,6 +100,7 @@ public partial class MpListViewModel : ObservableObject
         }
         t.NumeroMp = numero; t.Titre = titre.Trim(); t.TypeMp = type.Trim(); t.Notes = notes.Trim();
         t.TechniciensRequis = Math.Max(1, requis);
+        t.HeuresTheoriques = heures > 0 ? (double)heures : null;
         t.Mois = MpMonths.Format(months);
         t.FrequenceJours = t.Mois.Length > 0 ? 0 : Math.Max(0, freq); // les mois remplacent la fréquence en jours
         return true;

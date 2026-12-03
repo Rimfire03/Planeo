@@ -32,6 +32,18 @@ public class MpMonthsTests
     }
 
     [Fact]
+    public void TheoreticalHoursRoundTrip()
+    {
+        var factory = new DbContextFactory(Path.Combine(Path.GetTempPath(), $"planeo-test-{Guid.NewGuid():N}.db"));
+        factory.EnsureDatabaseUpToDate("0.0.0");
+        using var db = factory.Create();
+        db.MaintenanceTasks.AddRange(new MaintenanceTask { Titre = "A", HeuresTheoriques = 1.5 }, new MaintenanceTask { Titre = "B" });
+        db.SaveChanges();
+        Assert.Equal(1.5, db.MaintenanceTasks.Single(t => t.Titre == "A").HeuresTheoriques);
+        Assert.Null(db.MaintenanceTasks.Single(t => t.Titre == "B").HeuresTheoriques);
+    }
+
+    [Fact]
     public void ConvertTradeSpreadsAnnualMpsOverTheLeastLoadedMonths()
     {
         var factory = new DbContextFactory(Path.Combine(Path.GetTempPath(), $"planeo-test-{Guid.NewGuid():N}.db"));
