@@ -26,15 +26,6 @@
                     </TextBlock>
                 </StackPanel>
             </Border>
-
-            <Border Style="{StaticResource CardBorder}" Margin="0,0,0,16">
-                <StackPanel>
-                    <TextBlock Text="Notifications" FontWeight="SemiBold" Margin="0,0,0,6"/>
-                    <TextBlock Style="{StaticResource SectionText}" TextWrapping="Wrap">
-                        « Notifications » liste les interventions en retard (jour passé, non faites) et celles du jour.
-                    </TextBlock>
-                </StackPanel>
-            </Border>
         </StackPanel>
     </ScrollViewer>
 </UserControl>

@@ -111,7 +111,6 @@ public partial class App : Application
         if (IsReadOnly)
             Planeo.Services.Popup.Show(mainWindow, ReadOnlyMessage, "Données en lecture seule", MessageBoxButton.OK, MessageBoxImage.Information);
 
-        NotificationsAtStartup();
 
         if (Settings.AutoUpdateEnabled) _ = CheckForUpdateOnStartupAsync();
     }
